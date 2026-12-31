@@ -7,15 +7,6 @@
 import type { GoTrueClient as AuthClient } from "@supabase/auth-js";
 import { keyCredentials } from "./accountKey";
 import type { Api } from "./api";
-import {
-  blindVoucher,
-  finalizeVoucher,
-  importPublicKey,
-  issueRequest,
-  issuingKey,
-  type Keyset,
-  type Voucher,
-} from "./voucher";
 
 /** What a plan voucher buys: one month of the plan. */
 export const PLAN_PRODUCT = "plan_1m";
@@ -77,26 +68,4 @@ export async function buyerToken(api: Api, buyerAuth: AuthClient, terms: Accepta
     if (!status.accepted_at) await api.legalAccept(token, terms);
   }
   return token;
-}
-
-/** Turns the buying account's plan credits into vouchers on this device, one blind signature each. */
-export async function collectVouchers(
-  api: Api,
-  token: string,
-  keyset: Keyset,
-  count: number,
-  keep: (voucher: Voucher) => void,
-): Promise<number> {
-  const spec = issuingKey(keyset, PLAN_PRODUCT);
-  if (!spec) throw new Error("no plan voucher key is issuing today");
-  const publicKey = await importPublicKey(spec);
-  let made = 0;
-  while (made < count) {
-    const blinded = await blindVoucher(spec, publicKey);
-    const issued = await api.issue(token, issueRequest(blinded));
-    keep(await finalizeVoucher(blinded, publicKey, issued.blind_sig));
-    made++;
-    if (issued.credits_left !== null && issued.credits_left <= 0) break;
-  }
-  return made;
 }

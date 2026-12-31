@@ -6,6 +6,7 @@
 //   token = prepare(msg) = 32 random bytes || "vvpn-voucher-v1:<kid>:<nonce>"
 import { RSABSSA } from "@cloudflare/blindrsa-ts";
 import { base64url, fromBase64url, own, randomBytes } from "./bytes";
+import type { Api } from "./api";
 
 export const suite = RSABSSA.SHA384.PSS.Randomized();
 
@@ -236,4 +237,32 @@ export function redeemRequest(voucher: Voucher, country: string, devicePublicKey
     public_key: devicePublicKey,
     terms_version: termsVersion,
   };
+}
+
+/**
+ * Turns `count` of the account's credits for `product` into vouchers on this
+ * device, one blind signature each, handing each to `keep` as it's made. The
+ * only call is voucher-issue, with the token of the account that holds the
+ * credits; the voucher itself never leaves the device.
+ */
+export async function collectVouchers(
+  api: Pick<Api, "issue">,
+  token: string,
+  keyset: Keyset,
+  product: string,
+  count: number,
+  keep: (voucher: Voucher) => void,
+): Promise<number> {
+  const spec = issuingKey(keyset, product);
+  if (!spec) throw new VoucherError("no_issuing_key", `no ${product} voucher key is issuing today`);
+  const publicKey = await importPublicKey(spec);
+  let made = 0;
+  while (made < count) {
+    const blinded = await blindVoucher(spec, publicKey);
+    const issued = await api.issue(token, issueRequest(blinded));
+    keep(await finalizeVoucher(blinded, publicKey, issued.blind_sig));
+    made++;
+    if (issued.credits_left !== null && issued.credits_left <= 0) break;
+  }
+  return made;
 }

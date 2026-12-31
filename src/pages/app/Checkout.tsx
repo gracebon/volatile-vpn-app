@@ -525,6 +525,9 @@ function AddOnCard({
   text: string;
   highlight?: boolean;
 }) {
+  const { keys } = useApp();
+  // Every place taken: it can still be bought, and waits in the account as a credit, refundable.
+  const soldOut = !!keys.data && keys.data.countries.length === 0;
   return (
     <section className={highlight ? "card addon-offer addon-offer-highlight" : "card addon-offer"}>
       <label className="addon-check">
@@ -550,6 +553,12 @@ function AddOnCard({
           <small>{addonPeriod(addon)}</small>
         </span>
       </label>
+      {soldOut && (
+        <Notice tone="warning" title="Every dedicated IP is taken right now">
+          You can still add one. It waits in your account as a credit until a place frees up, and its 30 days start
+          only when you activate it. Unused credits can be refunded within 14 days of paying.
+        </Notice>
+      )}
     </section>
   );
 }

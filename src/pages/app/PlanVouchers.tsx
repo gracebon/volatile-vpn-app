@@ -8,7 +8,6 @@ import { dateOf, orderNumber } from "../../lib/format";
 import { choicesFor, type PayChoice } from "../../lib/payments";
 import {
   buyerToken,
-  collectVouchers,
   isPlanVoucher,
   PLAN_PRODUCT,
   rememberBuyerOrder,
@@ -16,14 +15,12 @@ import {
   WAIT_MS,
 } from "../../lib/planVouchers";
 import { money } from "../../lib/pricing";
-import { newId, type StoredVoucher } from "../../lib/wallet";
-import { describeError, useApp, usePaymentOptions, useWallet, wallet } from "../../services";
+import { collectVouchers } from "../../lib/voucher";
+import type { StoredVoucher } from "../../lib/wallet";
+import { describeError, keepVoucher, useApp, usePaymentOptions, useWallet, wallet } from "../../services";
 import { OrderBadge, refundable } from "./Account";
 import { choiceAmount, explainPayError, PayMethodPicker, PayNote } from "./Pay";
 
-/** Keeps vouchers on this device, as the Dedicated IP page keeps its own. */
-const keep = (v: Parameters<Parameters<typeof collectVouchers>[4]>[0]) =>
-  wallet.update((x) => ({ ...x, vouchers: [...x.vouchers, { ...v, id: newId(), obtained_at: Date.now() }] }));
 
 /** The buying account's session, if this device already has one: never makes a new account. */
 function useBuyerCredits() {
@@ -49,7 +46,7 @@ function useBuyerCredits() {
     if (!token) return 0;
     let done = 0;
     try {
-      return await collectVouchers(api, token, keys.data, credits, (v) => (keep(v), onKept?.(++done)));
+      return await collectVouchers(api, token, keys.data, PLAN_PRODUCT, credits, (v) => (keepVoucher(v), onKept?.(++done)));
     } finally {
       refresh();
     }
@@ -445,8 +442,8 @@ export function BuyerPaymentStatus({ orderId }: { orderId: string }) {
           let done = 0;
           if (live) setProgress({ done, of: credits });
           const made = credits > 0
-            ? await collectVouchers(api, token, keys.data, credits, (v) => {
-              keep(v);
+            ? await collectVouchers(api, token, keys.data, PLAN_PRODUCT, credits, (v) => {
+              keepVoucher(v);
               if (live) setProgress({ done: ++done, of: credits });
             })
             : 0;

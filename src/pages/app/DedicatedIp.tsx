@@ -19,7 +19,7 @@ import {
 } from "../../lib/voucher";
 import { applyStatus, newId, type StoredExit, type StoredVoucher } from "../../lib/wallet";
 import { configFileName, generateKeyPair, renderConfig, supportsX25519 } from "../../lib/wireguard";
-import { accessToken, describeError, FriendlyError, useApp, useWallet, wallet } from "../../services";
+import { accessToken, describeError, FriendlyError, keepVoucher, useApp, useWallet, wallet } from "../../services";
 import { TermsCheckbox } from "../../components/Terms";
 
 export function DedicatedIp() {
@@ -85,8 +85,8 @@ function HowItWorks() {
           <span className="how-icon">
             <Icon name="key" size={20} />
           </span>
-          <strong>Buy a voucher</strong>
-          <span>Use a credit from your account. The voucher is sealed on this device.</span>
+          <strong>Get your voucher</strong>
+          <span>It's made on this device as soon as you pay.</span>
         </li>
         <li>
           <span className="how-icon">
@@ -116,10 +116,27 @@ type BuyState =
 function BuyCard() {
   const { api, auth, keys, credits, setCredits, session } = useApp();
   const [state, setState] = useState<BuyState>({ kind: "idle" });
+  // Whether a place is free, as last asked afresh; null goes by the page's copy of the keyset.
+  const [placesFree, setPlacesFree] = useState<boolean | null>(null);
+  const [checking, setChecking] = useState(false);
   const products = keys.data ? issuingKeys(keys.data).filter(isDedicatedIpVoucher) : [];
+  // A voucher counts as used once taken, so while every place is taken the credit stays in the account.
+  const soldOut = placesFree === null ? !!keys.data && keys.data.countries.length === 0 : !placesFree;
+
+  /** Asks the panel afresh, past the browser's 5-minute copy, whether a place is free right now. */
+  async function checkPlaces(): Promise<boolean> {
+    const free = (await api.keyset({ fresh: true })).countries.length > 0;
+    setPlacesFree(free);
+    return free;
+  }
 
   async function buy(spec: PublicKeySpec) {
     try {
+      setState({ kind: "busy", step: "Checking for a free place" });
+      if (!(await checkPlaces())) {
+        setState({ kind: "idle" });
+        return;
+      }
       setState({ kind: "busy", step: "Preparing your voucher" });
       const publicKey = await importPublicKey(spec);
       const blinded = await blindVoucher(spec, publicKey);
@@ -128,7 +145,7 @@ function BuyCard() {
       setCredits(issued.credits_left);
       setState({ kind: "busy", step: "Checking your voucher" });
       const voucher = await finalizeVoucher(blinded, publicKey, issued.blind_sig);
-      wallet.update((x) => ({ ...x, vouchers: [...x.vouchers, { ...voucher, id: newId(), obtained_at: Date.now() }] }));
+      keepVoucher(voucher);
       setState({ kind: "done" });
     } catch (e) {
       const fail = (title: string, detail: string) => setState({ kind: "error", title, detail });
@@ -178,6 +195,31 @@ function BuyCard() {
       {keys.data && products.length === 0 && (
         <Notice tone="warning" title="Vouchers aren't available right now">Please check back soon.</Notice>
       )}
+      {keys.data && products.length > 0 && soldOut && (
+        <Notice tone="warning" title="Every dedicated IP is taken right now">
+          {credits ? (
+            <p>
+              {credits === 1 ? "Your credit stays" : "Your credits stay"} in your account until a place frees up. Unused
+              credits can be refunded within 14 days of paying, from <a href="#/app/account">your orders</a>.
+            </p>
+          ) : (
+            <p>Please check back soon.</p>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={checking}
+            onClick={() => {
+              setChecking(true);
+              checkPlaces()
+                .catch(() => undefined)
+                .finally(() => setChecking(false));
+            }}
+          >
+            {checking ? "Checking…" : "Check again"}
+          </button>
+        </Notice>
+      )}
       {!session && (
         <div className="actions">
           <a className="btn btn-primary" href="#/app/checkout/dedicated-ip">
@@ -195,7 +237,7 @@ function BuyCard() {
               key={spec.kid}
               type="button"
               className="btn btn-primary"
-              disabled={state.kind === "busy"}
+              disabled={state.kind === "busy" || soldOut}
               onClick={() => void buy(spec)}
             >
               <Icon name="plus" size={18} /> Get a {productName(spec.product, spec.days)} voucher · 1 credit

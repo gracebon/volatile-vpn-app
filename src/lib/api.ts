@@ -458,9 +458,13 @@ export function createApi(endpoints: Endpoints, fetchImpl: typeof fetch = (input
   });
 
   return {
-    /** GET /keys: the public keyset every client blinds against, and the countries exits can be built in. */
-    async keyset(): Promise<Keyset> {
-      return parseKeyset(await call(panel("keys"), { ...ANONYMOUS, method: "GET" }));
+    /**
+     * GET /keys: the public keyset every client blinds against, and the countries exits can be built in.
+     * The panel lets browsers reuse it for 5 minutes; `fresh` asks the panel again, for a decision that
+     * hangs on whether a place is free right now.
+     */
+    async keyset(options: { fresh?: boolean } = {}): Promise<Keyset> {
+      return parseKeyset(await call(panel("keys"), { ...ANONYMOUS, method: "GET", ...(options.fresh && { cache: "no-cache" }) }));
     },
 
     /** POST voucher-issue: spends one credit on a blind signature. The only call that carries an identity. */

@@ -16,8 +16,8 @@ import { createAuth } from "./lib/auth";
 import { MOCK_ENDPOINTS, readEndpoints } from "./lib/config";
 import type { PaymentOptions } from "./lib/payments";
 import { type Catalog, catalogRows, parseCatalog } from "./lib/pricing";
-import type { Keyset } from "./lib/voucher";
-import { createWalletStore, type Wallet } from "./lib/wallet";
+import type { Keyset, Voucher } from "./lib/voucher";
+import { createWalletStore, newId, type Wallet } from "./lib/wallet";
 
 export type Services =
   | { ok: true; mock: boolean; endpoints: Endpoints; api: Api; auth: AuthClient; buyerAuth: AuthClient }
@@ -49,6 +49,11 @@ function localStorageOrNull(): Storage | null {
 }
 
 export const wallet = createWalletStore(localStorageOrNull());
+
+/** Keeps a voucher just made on this device, with when it was made (redeeming soon after is easier to link). */
+export function keepVoucher(voucher: Voucher): void {
+  wallet.update((w) => ({ ...w, vouchers: [...w.vouchers, { ...voucher, id: newId(), obtained_at: Date.now() }] }));
+}
 window.addEventListener("storage", (e) => {
   if (e.key === wallet.storageKey) wallet.reload();
 });

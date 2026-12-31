@@ -2,6 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Notice, PageHeader, Spinner } from "../../components/ui";
 import { ApiError, type BillingOrder } from "../../lib/api";
+import {
+  collectOnce,
+  collecting,
+  DIP_PRODUCT,
+  markCollected,
+  unmarkCollected,
+  vouchersForOrder,
+  wasCollected,
+} from "../../lib/dedicatedIp";
 import { orderNumber } from "../../lib/format";
 import {
   choiceKey,
@@ -14,7 +23,8 @@ import {
   usdtMoney,
 } from "../../lib/payments";
 import { money } from "../../lib/pricing";
-import { accessToken, describeError, useApp, usePaymentOptions } from "../../services";
+import { collectVouchers, VoucherError } from "../../lib/voucher";
+import { accessToken, describeError, keepVoucher, useApp, usePaymentOptions } from "../../services";
 
 /** What the customer pays one way, in that way's own money. */
 export function choiceAmount(options: PaymentOptions, choice: PayChoice, totalCents: number): string {
@@ -86,7 +96,8 @@ export function PayNote({ choice, ready = "Your plan starts" }: { choice: PayCho
     return (
       <p className="muted small">
         You'll get account details to send the exact amount to, from your banking app. {ready} as soon as the transfer
-        arrives, usually within minutes.
+        arrives, usually within minutes. Like any bank transfer, it shows your name to your bank and our payment provider.
+        If you'd rather it didn't, pay with USDT, which shows only a wallet address.
       </p>
     );
   }
@@ -156,14 +167,123 @@ export function PayPanel({ order, title }: { order: BillingOrder; title?: string
 }
 
 /** A paid order: what it unlocked, and what to do next. */
+/** A collection that found every place taken: nothing made, and the credit left in the account. */
+const SOLD_OUT = -1;
+
+/** What became of a paid order's Dedicated IP vouchers on this page. */
+type IpVouchers =
+  | { kind: "none" } // no add-on, collected on an earlier visit, or no credit left: the usual words
+  | { kind: "sold_out" } // every place is taken: the credit stays in the account
+  | { kind: "collecting" }
+  | { kind: "ready"; made: number }
+  | { kind: "failed"; title: string; detail: string };
+
+/**
+ * Gets the Dedicated IP vouchers a paid order bought onto this device, once:
+ * made blind here, exactly as the Dedicated IP page's button makes them.
+ */
+function useOrderVouchers(order: BillingOrder, withIp: boolean): IpVouchers {
+  const { api, auth, keys, prices, account } = useApp();
+  const keyset = keys.data;
+  const addons = prices.data?.addons;
+  const soldOut = withIp && !!keyset && keyset.countries.length === 0 && !collecting(order.id) && !wasCollected(order.id);
+  const [state, setState] = useState<IpVouchers>({ kind: "none" });
+  const refresh = account.refresh;
+
+  useEffect(() => {
+    if (!withIp || order.status !== "paid" || !keyset || !addons || soldOut) return;
+    // Collected on an earlier visit, and not running now: nothing to do.
+    if (!collecting(order.id) && wasCollected(order.id)) return;
+    let live = true;
+    (async () => {
+      const token = await accessToken(auth);
+      // StrictMode mounts twice: the first run stops here, and the second collects.
+      if (!live) return;
+      setState({ kind: "collecting" });
+      const made = await collectOnce(order.id, async () => {
+        // Asked afresh: a place taken in the last few minutes means sold out, and the credit stays.
+        const [now, held] = await Promise.all([api.keyset({ fresh: true }), api.account(token)]);
+        if (now.countries.length === 0) return SOLD_OUT;
+        const count = vouchersForOrder(order, addons, held.credits[DIP_PRODUCT] ?? 0, false);
+        if (count === 0) return 0;
+        markCollected(order.id);
+        let kept = 0;
+        try {
+          return await collectVouchers(api, token, now, DIP_PRODUCT, count, (v) => {
+            keepVoucher(v);
+            kept++;
+          });
+        } catch (e) {
+          if (kept === 0) unmarkCollected(order.id);
+          throw e;
+        }
+      });
+      refresh();
+      if (live) setState(made === SOLD_OUT ? { kind: "sold_out" } : made > 0 ? { kind: "ready", made } : { kind: "none" });
+    })().catch((e) => {
+      refresh();
+      if (!live) return;
+      // Out of credit, or the keys just changed: the Dedicated IP page's button does the rest.
+      if (e instanceof ApiError && (e.code === "no_credit" || e.code === "key_retired" || e.code === "unknown_key")) {
+        setState({ kind: "none" });
+      } else if (e instanceof VoucherError && e.code === "bad_signature") {
+        setState({
+          kind: "failed",
+          title: "This voucher didn't pass our security check",
+          detail: "We didn't save it. Your credit may have been used: please contact us.",
+        });
+      } else {
+        setState({
+          kind: "failed",
+          title: "We couldn't get your voucher",
+          detail: `${describeError(e)} You can get it on the Dedicated IP page.`,
+        });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, auth, keyset, addons, soldOut, withIp, order, refresh]);
+
+  return soldOut ? { kind: "sold_out" } : state;
+}
+
 export function OrderDone({ order }: { order: BillingOrder }) {
   const withIp = order.lines.some((l) => l.kind === "addon");
   const ipOnly = withIp && !order.lines.some((l) => l.kind === "plan");
+  const ip = useOrderVouchers(order, withIp);
+  const ready = ip.kind === "ready";
+  const ipLink = ready ? (ipOnly ? "Choose a country" : "Activate your Dedicated IP") : "Set up your dedicated IP";
+  const waitTip = "For the most privacy, activate it a little later, ideally from another network.";
+  const soldOutNote =
+    "Every dedicated IP is taken right now, so your credit stays in your account until a place frees up. Get your voucher then, or ask for a refund within 14 days.";
+
+  let note: string;
+  if (ipOnly) {
+    note = ready ? `It's saved on this device. ${waitTip}` : ip.kind === "sold_out" ? soldOutNote : "Activate it whenever you like, in the country you choose.";
+  } else if (withIp) {
+    note = ready
+      ? `Add your first device. Your Dedicated IP voucher is saved on this device, ready when you are. ${waitTip}`
+      : ip.kind === "sold_out"
+      ? `Add your first device to start using the VPN. ${soldOutNote}`
+      : "Add your first device, then set up your dedicated IP whenever you're ready.";
+  } else {
+    note = "Add your first device to start using the VPN.";
+  }
+
   return (
     <>
       <PageHeader
-        title="You're all set"
-        description={ipOnly ? "Your Dedicated IP is ready to activate." : "Your plan is active. Here's what to do next."}
+        title={ipOnly && ready ? "Your Dedicated IP voucher is ready" : "You're all set"}
+        description={
+          ipOnly
+            ? ready
+              ? "Choose its country whenever you like."
+              : ip.kind === "sold_out"
+              ? "Your Dedicated IP is paid for."
+              : "Your Dedicated IP is ready to activate."
+            : "Your plan is active. Here's what to do next."
+        }
       />
       <section className="card done-card">
         <span className="success-icon">
@@ -171,26 +291,28 @@ export function OrderDone({ order }: { order: BillingOrder }) {
         </span>
         <h2 className="card-title">Order {orderNumber(order.id)}</h2>
         <p className="muted">{money(order.total, order.currency)} paid. Thanks for your order.</p>
-        <p className="muted">
-          {ipOnly
-            ? "Activate it whenever you like, in the country you choose."
-            : withIp
-            ? "Add your first device, then set up your dedicated IP whenever you're ready."
-            : "Add your first device to start using the VPN."}
-        </p>
+        <p className="muted">{note}</p>
+        {ip.kind === "collecting" && <Spinner label="Getting your Dedicated IP voucher" />}
+        {ip.kind === "failed" && (
+          <Notice tone="danger" title={ip.title}>
+            {ip.detail}
+          </Notice>
+        )}
         <div className="actions">
           {ipOnly ? (
-            <a className="btn btn-primary" href="#/app/dedicated-ip">
-              Set up your dedicated IP
-            </a>
+            ip.kind !== "collecting" && (
+              <a className="btn btn-primary" href="#/app/dedicated-ip">
+                {ipLink}
+              </a>
+            )
           ) : (
             <>
               <a className="btn btn-primary" href="#/app/devices/new">
                 <Icon name="plus" size={18} /> Add a device
               </a>
-              {withIp && (
+              {withIp && ip.kind !== "collecting" && (
                 <a className="btn btn-secondary" href="#/app/dedicated-ip">
-                  Set up your dedicated IP
+                  {ipLink}
                 </a>
               )}
             </>
