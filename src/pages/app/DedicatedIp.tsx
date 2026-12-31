@@ -18,7 +18,7 @@ import {
   renewRequest,
   VoucherError,
 } from "../../lib/voucher";
-import { DEFAULT_FILTER } from "../../devices";
+import { DEFAULT_FILTER, filterName } from "../../devices";
 import { applyStatus, newId, type StoredExit, type StoredVoucher } from "../../lib/wallet";
 import { configFileName, type DnsFilter, generateKeyPair, renderConfig, supportsX25519 } from "../../lib/wireguard";
 import { accessToken, describeError, FriendlyError, keepVoucher, useApp, useWallet, wallet } from "../../services";
@@ -579,7 +579,7 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
   // reminder stays until they say so: opening or downloading isn't enough.
   const setUpAgain = () => change(({ config_changed: _c, filter_changed: _f, ...e }) => ({ ...e, delivered: true }));
   const setFilter = (filter: DnsFilter | null) =>
-    change(({ filter: _old, ...e }) => ({
+    (exit.filter ?? null) !== filter && change(({ filter: _old, ...e }) => ({
       ...e,
       ...(filter && { filter }),
       ...(e.delivered && { filter_changed: true }),
@@ -649,7 +649,9 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
           <p>
             {exit.config_changed
               ? "Your server restarted with new keys. Set it up in WireGuard again to keep connecting."
-              : `Scan the new QR code or import the new file, and Shield ${exit.filter ? "starts" : "stops"} blocking.`}
+              : exit.filter
+              ? `Scan the new QR code or import the new file, and it switches to ${filterName(exit.filter)}.`
+              : "Scan the new QR code or import the new file, and blocking stops."}
           </p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={setUpAgain}>
             I've set it up again
@@ -657,7 +659,14 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
         </Notice>
       )}
 
-      {config && <Blocking filter={exit.filter} pending={!!exit.filter_changed} onChange={setFilter} />}
+      {config && (
+        <Blocking
+          filter={exit.filter}
+          pending={!!exit.filter_changed}
+          label={`Blocking on your ${countryName(exit.country)} dedicated IP`}
+          onChange={setFilter}
+        />
+      )}
 
       {config && (
         <div className="device-actions">

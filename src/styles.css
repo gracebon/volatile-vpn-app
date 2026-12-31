@@ -2545,6 +2545,26 @@ a.stat:hover {
   font-size: 0.875rem;
 }
 
+/* What the device's DNS blocks, with the choice to change it beside it, or under it on a narrow card. */
+.device-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.device-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.device-filter-note {
+  flex-basis: 100%;
+  font-size: 0.8125rem;
+}
+
 .device-actions {
   display: flex;
   flex-wrap: wrap;

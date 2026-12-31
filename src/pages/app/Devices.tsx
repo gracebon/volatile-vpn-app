@@ -7,8 +7,10 @@ import {
   addDevice,
   DEFAULT_FILTER,
   deviceError,
+  FAMILY_LIMITS,
   FILTER_CHOICES,
-  filterLabel,
+  filterName,
+  filterStatus,
   isActive,
   PLATFORM_INFO,
   removeDevice,
@@ -230,7 +232,9 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
         <Notice tone="warning" title="Set this device up again">
           <p>
             {toggled
-              ? `Scan the new QR code or import the new file, and Shield ${device.filter ? "starts" : "stops"} blocking on ${device.name}.`
+              ? device.filter
+                ? `Scan the new QR code or import the new file, and ${device.name} switches to ${filterName(device.filter)}.`
+                : `Scan the new QR code or import the new file, and blocking stops on ${device.name}.`
               : "Its settings changed. Scan the new QR code or import the new file to use them."}
           </p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={setUpAgain}>
@@ -258,6 +262,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
         <Blocking
           filter={device.filter}
           pending={!!device.config_changed}
+          label={`Blocking on ${device.name}`}
           onChange={(filter) => {
             setDeviceFilter(device, filter);
             setToggled(true);
@@ -492,7 +497,7 @@ function AddDeviceWizard() {
                   onClick={() => setFilter(c.filter)}
                 >
                   <span className="location-icon">
-                    <Icon name={c.filter ? "shield" : "globe"} size={20} />
+                    <Icon name={c.filter === "family" ? "shieldCheck" : c.filter ? "shield" : "globe"} size={20} />
                   </span>
                   <span className="location-text">
                     <strong>{c.label}</strong>
@@ -502,7 +507,9 @@ function AddDeviceWizard() {
                 </button>
               ))}
             </div>
-            <p className="field-hint">{SHIELD_LIMITS} You can change this later on the Devices page.</p>
+            <p className="field-hint">
+              {SHIELD_LIMITS} {filter === "family" ? `${FAMILY_LIMITS} ` : ""}You can change this later on the Devices page.
+            </p>
           </div>
           <div className="wizard-actions">
             <button type="button" className="btn btn-primary" disabled={!platform} onClick={() => setStep(1)}>
@@ -602,7 +609,7 @@ function AddDeviceWizard() {
               </p>
               <p className="device-meta">
                 <Icon name="shield" size={16} />
-                {created.filter ? `${filterLabel(created.filter)} is on` : "Shield is off"}
+                {filterStatus(created.filter)}
               </p>
             </div>
           </div>

@@ -198,10 +198,15 @@ describe("devices", () => {
     const w = readWallet({
       vouchers: [],
       exits: [],
-      devices: [{ ...device, filter: "shield" }, { ...device, id: "7f1b6c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b", filter: "everything" }],
+      devices: [
+        { ...device, filter: "shield" },
+        { ...device, id: "7f1b6c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b", filter: "everything" },
+        { ...device, id: "2c9d4e6f-8a1b-4c3d-9e5f-7a6b5c4d3e2f", filter: "family" },
+      ],
     });
     expect(w.devices[0].filter).toBe("shield");
     expect(w.devices[1]).not.toHaveProperty("filter");
+    expect(w.devices[2].filter).toBe("family");
     const set = applySession(w.devices[0], session());
     expect(set.filter).toBe("shield");
     const wallet: Wallet = { vouchers: [], exits: [], devices: [set] };

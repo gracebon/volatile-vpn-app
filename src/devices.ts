@@ -76,11 +76,12 @@ export const PLATFORM_INFO: Record<
 /**
  * What a new device's DNS can block, for the customer. Shield is the default:
  * it stops ads, trackers and malware across the whole device, and a site that
- * breaks is one change away on the Devices page.
+ * breaks is one change away on the Devices page. `short` fits the device card.
  */
-export const FILTER_CHOICES: { filter: DnsFilter | null; label: string; text: string }[] = [
-  { filter: "shield", label: "Shield", text: "Blocks ads, trackers and malware in your apps and browser." },
-  { filter: null, label: "No blocking", text: "Everything loads as it is." },
+export const FILTER_CHOICES: { filter: DnsFilter | null; label: string; short: string; text: string }[] = [
+  { filter: "shield", label: "Shield", short: "Shield", text: "Blocks ads, trackers and malware in your apps and browser." },
+  { filter: "family", label: "Family filter", short: "Family", text: "Shield, plus adult and gambling sites." },
+  { filter: null, label: "No blocking", short: "Off", text: "Everything loads as it is." },
 ];
 export const DEFAULT_FILTER: DnsFilter = "shield";
 
@@ -88,9 +89,23 @@ export const DEFAULT_FILTER: DnsFilter = "shield";
 export const SHIELD_LIMITS =
   "Shield can't block ads that come from the same address as what you're watching or reading, like YouTube's, and a few trackers hidden behind a site's own address can get through. Apps and browsers that use their own DNS skip it, like a browser's secure DNS or Android's Private DNS when you've chosen a provider there.";
 
+/** What the Family filter can't do, said wherever it's offered. */
+export const FAMILY_LIMITS =
+  "The Family filter can't catch every adult or gambling site, since new ones appear every day, and it can't filter what's inside big sites like search engines, social media and video sites. It also blocks the common ways around it, like other VPNs and well-known encrypted DNS services, but someone who knows how can still get past it, so use it with the device's own parental controls.";
+
 /** The device's filter, as the customer sees it. */
 export function filterLabel(filter: DnsFilter | undefined): string {
   return FILTER_CHOICES.find((c) => c.filter === (filter ?? null))?.label ?? "No blocking";
+}
+
+/** The device's filter in the middle of a sentence: "Shield", "the Family filter". */
+export function filterName(filter: DnsFilter): string {
+  return filter === "family" ? "the Family filter" : filterLabel(filter);
+}
+
+/** One line on what the device's DNS blocks. */
+export function filterStatus(filter: DnsFilter | undefined): string {
+  return filter ? `${filterLabel(filter)} is on` : "No blocking";
 }
 
 /**

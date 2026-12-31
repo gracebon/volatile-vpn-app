@@ -125,10 +125,11 @@ export function parseServerSettings(raw: unknown): ServerSettings | null {
  * What a device's DNS blocks, chosen in its setup. Each choice is an address
  * that every one of our servers answers the same way, so a saved setup keeps
  * it on any server. Shield answers like the server's own resolver, except
- * that ad, tracker and malware names don't exist. Without a choice, the DNS
- * line is the server's own resolver, which blocks nothing.
+ * that ad, tracker and malware names don't exist; the Family filter also
+ * leaves out adult and gambling sites. Without a choice, the DNS line is the
+ * server's own resolver, which blocks nothing.
  */
-export const DNS_FILTERS = { shield: "10.53.0.2" } as const;
+export const DNS_FILTERS = { shield: "10.53.0.2", family: "10.53.0.3" } as const;
 export type DnsFilter = keyof typeof DNS_FILTERS;
 
 export function isDnsFilter(v: unknown): v is DnsFilter {
