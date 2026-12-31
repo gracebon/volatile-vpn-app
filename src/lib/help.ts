@@ -25,7 +25,7 @@ export function faqGroups(devices: number | null): FaqGroup[] {
         {
           id: "account",
           q: "Do I need an account?",
-          a: "Yes, to use the VPN, but it doesn't need an email. Sign up with an account key: 24 digits that are the only way in, with nothing that ties them to you. Or use an email, if you'd like to be able to reset a password. The Dedicated IP add-on goes further: you activate it anonymously, so it can't be traced back to your account at all.",
+          a: "Yes, to use the VPN, but it doesn't need an email. Sign up with an account key: 24 digits that are the only way in, with nothing that ties them to you. Or use an email, if you'd like to be able to reset a password. The Dedicated IP add-on goes further: you activate it anonymously, so nothing we keep ties it to your account.",
         },
         {
           id: "devices",
@@ -124,7 +124,7 @@ export function faqGroups(devices: number | null): FaqGroup[] {
         {
           id: "dedicated-ip",
           q: "How is your Dedicated IP different?",
-          a: "Most VPNs give you an address on a server you share with other customers, and tie it to your account or email. Ours is a whole server that only you use, for 30 days at a time. You activate it with a voucher our server signs without seeing, so we can't link it to your account, even if we're asked to.",
+          a: "Most VPNs give you an address on a server you share with other customers, and tie it to your account or email. Ours is a whole server that only you use, for 30 days at a time. You activate it with a voucher our server signs without seeing, so we can't link it to your account, even if we're asked to. One limit: because only you use it, your internet provider can see that you connect to that address, as with any VPN server, and could tell someone who asks them.",
         },
         {
           id: "dedicated-required",
