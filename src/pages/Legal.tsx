@@ -17,16 +17,7 @@ const DOCS: Record<LegalDoc, { title: string; text: string }> = {
 export function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
     <div className="legal-page">
-      <header className="site-header">
-        <div className="container site-header-inner">
-          <a href="#/" className="site-logo" aria-label="Volatile VPN home">
-            <Logo height={46} />
-          </a>
-          <div className="site-actions">
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
       <main className="container narrow legal">
         <nav className="legal-tabs" aria-label="Policies and proof">
           {(Object.keys(DOCS) as LegalDoc[]).map((d) => (
@@ -44,6 +35,22 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
   );
 }
 
+/** The header of the public pages that aren't the home page: the logo home, and the theme. */
+export function PublicHeader() {
+  return (
+    <header className="site-header">
+      <div className="container site-header-inner">
+        <a href="#/" className="site-logo" aria-label="Volatile VPN home">
+          <Logo height={46} />
+        </a>
+        <div className="site-actions">
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+  );
+}
+
 /** The footer every public page shares: the legal links live here. */
 export function SiteFooter() {
   return (
@@ -56,6 +63,7 @@ export function SiteFooter() {
           <a href="#/privacy">Privacy Policy</a>
           <a href="#/transparency">Transparency report</a>
           <a href="#/check">Check it yourself</a>
+          <a href="#/faq">FAQ</a>
         </nav>
         <p>© {new Date().getFullYear()} Ekweforge Technologies Limited</p>
       </div>

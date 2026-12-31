@@ -1,5 +1,6 @@
 import { FILTER_CHOICES } from "../devices";
 import type { DnsFilter } from "../lib/wireguard";
+import { Explained } from "./Explained";
 import { Icon } from "./Icon";
 
 /**
@@ -15,9 +16,12 @@ export function Blocking({ filter, pending, label, onChange }: {
   onChange: (filter: DnsFilter | null) => void;
 }) {
   return (
+    <Explained topic="blocking">
+      {(info) => (
     <div className="device-filter">
       <span className="device-filter-label">
         <Icon name="shield" size={16} /> Blocking
+        {info}
       </span>
       <div className="segmented" role="radiogroup" aria-label={label}>
         {FILTER_CHOICES.map((c) => (
@@ -35,5 +39,7 @@ export function Blocking({ filter, pending, label, onChange }: {
       </div>
       {pending && <span className="device-filter-note">Takes effect once you set it up again</span>}
     </div>
+      )}
+    </Explained>
   );
 }

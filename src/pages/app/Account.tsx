@@ -1,3 +1,5 @@
+import { OPEN_CHAT } from "../../components/SupportChat";
+import { useExplained } from "../../components/Explained";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { applyTheme, useTheme } from "../../components/ThemeToggle";
@@ -16,6 +18,7 @@ import { TermsLinks } from "../Legal";
 
 export function Account() {
   const { session, plan, auth, account } = useApp();
+  const keyTip = useExplained("accountKey");
   // Survives the sign-out that follows closing the account, to say it's done.
   const [closed, setClosed] = useState(false);
   const acct = account.data;
@@ -61,10 +64,14 @@ export function Account() {
           <dl className="facts">
             {isKeyAccount(session.user.email) ? (
               <div>
-                <dt>Account number</dt>
+                <dt>
+                  Account number
+                  {keyTip.info}
+                </dt>
                 <dd>
                   {accountNumber(session.user.email)}
                   <small className="muted key-note">No email. Your saved account key is the only way in.</small>
+                  {keyTip.panel}
                 </dd>
               </div>
             ) : (
@@ -146,6 +153,17 @@ export function Account() {
         {appearance}
 
         <InstallCard />
+
+        <Card title="Help" description="What every choice and term means, in plain words.">
+          <div className="actions">
+            <a className="btn btn-secondary" href="#/faq">
+              <Icon name="info" size={18} /> Read the FAQ
+            </a>
+            <button type="button" className="btn btn-ghost" onClick={() => window.dispatchEvent(new Event(OPEN_CHAT))}>
+              <Icon name="chat" size={18} /> Chat with us
+            </button>
+          </div>
+        </Card>
 
         <Card title="Sign out" description="Your devices stay connected. Their keys stay on this device.">
           <div className="actions">
@@ -350,6 +368,7 @@ function PasswordCard() {
 }
 
 function BackupCard() {
+  const tip = useExplained("backup");
   const w = useWallet();
   const input = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -377,9 +396,15 @@ function BackupCard() {
 
   return (
     <Card
-      title="Backup"
+      title={
+        <>
+          Backup
+          {tip.info}
+        </>
+      }
       description="Your device keys and dedicated IPs are stored only in this browser, not in your account. Keep a backup."
     >
+      {tip.panel}
       <p className="muted small">
         This browser holds {w.devices.length} device{w.devices.length === 1 ? "" : "s"}, {w.exits.length} dedicated IP
         {w.exits.length === 1 ? "" : "s"} and {w.vouchers.length} voucher{w.vouchers.length === 1 ? "" : "s"}.

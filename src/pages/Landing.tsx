@@ -4,7 +4,9 @@ import { OPEN_CHAT } from "../components/SupportChat";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { byName, countryName, flag } from "../lib/format";
 import { loadCart, saveCart } from "../lib/cart";
-import { GUIDE_FEATURE, KILL_SWITCH_FAQ, SPLIT_TUNNEL_FAQ } from "../lib/deviceGuides";
+import { GUIDE_FEATURE } from "../lib/deviceGuides";
+import { faqItems, TOP_QUESTIONS } from "../lib/help";
+import { FaqAnswer } from "./Faq";
 import { addingAddon, addonPeriod, type Catalog, defaultPlan, forTerm, money, perMonth, savingPercent } from "../lib/pricing";
 import { useApp } from "../services";
 import { SiteFooter } from "./Legal";
@@ -93,72 +95,6 @@ const STEPS = [
   { title: "Connect", text: "Open the free WireGuard app, or OpenVPN Connect in blocked-network mode, import your setup and switch it on." },
 ];
 
-const faq = (devices: number | null) => [
-  {
-    q: "Do I need an account?",
-    a: "Yes, to use the VPN, but it doesn't need an email. Sign up with an account key: 24 digits that are the only way in, with nothing that ties them to you. Or use an email, if you'd like to be able to reset a password. The Dedicated IP add-on goes further: you activate it anonymously, so it can't be traced back to your account at all.",
-  },
-  {
-    q: "Is a dedicated IP required?",
-    a: "No. It's an optional add-on. Your plan already includes every shared location, and many people never need anything more.",
-  },
-  {
-    q: "Do you keep logs?",
-    a: "No. Our servers keep everything in memory and record nothing about what you do online. We only keep what's needed to run your account, like your email address and plan.",
-  },
-  {
-    q: "What does Shield block?",
-    a: "Ads, trackers and malware, in your apps as well as your browser. When something asks for a blocked address, Shield answers that it doesn't exist, so it never loads, and we keep no record of what was asked. It works by address, so it can't block ads that come from the same address as what you're watching or reading, like YouTube's, and a few trackers hidden behind a site's own address can get through. Apps and browsers that use their own DNS skip Shield, like a browser's secure DNS or Android's Private DNS when you've chosen a provider there. Shield is on for new devices and dedicated IPs. If a site or app doesn't work, turn it off on that device's card and set the device up again.",
-  },
-  {
-    q: "What does the Family filter block?",
-    a: "Everything Shield blocks, plus adult and gambling sites, and the common ways around a filter, like other VPNs and well-known encrypted DNS services. You choose it for each device, so a child's tablet can have it while your own phone doesn't. It can't catch every adult or gambling site, since new ones appear every day, and it can't filter what's inside big sites like search engines, social media and video sites. Someone who knows how can still get around it, so use it together with the parental controls on the device. As with Shield, we keep no record of what was blocked.",
-  },
-  {
-    q: "Which devices can I use?",
-    a: `Anything that runs the free WireGuard app: iPhone, iPad, Android, Mac, Windows and Linux. In blocked-network mode, you use the free OpenVPN Connect app instead, or OpenVPN on Linux. ${
-      devices ? `You can use up to ${devices} devices on one plan.` : "You can use several on one plan."
-    }`,
-  },
-  {
-    q: "Does it work on networks that block VPNs?",
-    a: "Usually, yes. When you add a device, choose blocked-network mode. It connects with OpenVPN over TCP port 443, the port secure websites use, so a network that only lets web traffic through lets it through too. A network that inspects traffic closely can still spot it and block it. It's slower than WireGuard, so use it where you need it. It's quantum-resistant too.",
-  },
-  KILL_SWITCH_FAQ,
-  SPLIT_TUNNEL_FAQ,
-  {
-    q: "How can I pay?",
-    a: "Prices are in US dollars. Where we support your local currency, you can pay in it. Everywhere else, you pay in USDT on the TRON (TRC-20) or BNB Smart Chain (BEP-20) network. Checkout shows which you can use.",
-  },
-  {
-    q: "Can I keep my payment apart from my account?",
-    a: "Yes. Pay with plan vouchers: your device pays from a separate account it makes, with no email, and you add the vouchers to your own account whenever you like. Our server checks each voucher is genuine, but can't tell which payment it came from. Your bank and our payment provider still see the payment itself, as with any payment.",
-  },
-  {
-    q: "Can I get my money back?",
-    a: "Within 14 days of paying, ask from your account page and we'll refund the part you haven't used: your plan's remaining days, and any Dedicated IP credit still in your account. If our service is down for a long time because of us, we add the lost days to your plan.",
-  },
-  {
-    q: "Does my plan renew automatically?",
-    a: "No. Every plan is paid once and simply ends when its time is up. Nothing is charged again unless you choose to buy more time, at the same price.",
-  },
-  {
-    q: "Will the price go up after the first year?",
-    a: "No. These are our regular prices, not an introductory discount. Many VPNs charge two or three times more once the first term ends; we don't.",
-  },
-  {
-    q: "How is your Dedicated IP different?",
-    a: "Most VPNs give you an address on a server you share with other customers, and tie it to your account or email. Ours is a whole server that only you use, for 30 days at a time. You activate it with a voucher our server signs without seeing, so we can't link it to your account, even if we're asked to.",
-  },
-  {
-    q: "Is a dedicated IP more private than a shared one?",
-    a: "Not by itself. A shared address hides you among many people, while a dedicated one is yours alone, so websites can recognise it each time. We can't link it to your account, but use the shared locations whenever you want to blend in.",
-  },
-  {
-    q: "What happens if I clear my browser?",
-    a: "Your device keys are stored in your browser, not on our servers. Download a backup from your account page, and you can restore everything on any device.",
-  },
-];
 
 export function Landing() {
   const { session, keys, prices } = useApp();
@@ -440,16 +376,21 @@ export function Landing() {
               <h2 className="section-title">Frequently asked questions</h2>
             </div>
             <div className="faq">
-              {faq(devices).map((item) => (
-                <details key={item.q} className="faq-item">
+              {faqItems(devices)
+                .filter((item) => TOP_QUESTIONS.includes(item.id))
+                .map((item) => (
+                <details key={item.id} className="faq-item">
                   <summary>
                     {item.q}
                     <Icon name="chevronDown" size={18} className="faq-chevron" />
                   </summary>
-                  <p>{item.a}</p>
+                  <FaqAnswer text={item.a} />
                 </details>
               ))}
             </div>
+            <p className="faq-more">
+              <a href="#/faq">See all questions</a>, including what each device option means.
+            </p>
             <p className="faq-more">
               Still have a question?{" "}
               <button type="button" className="link-button" onClick={() => window.dispatchEvent(new Event(OPEN_CHAT))}>

@@ -1,3 +1,4 @@
+import { useExplained } from "../../components/Explained";
 import { isDedicatedIpVoucher } from "../../lib/planVouchers";
 import { useCallback, useEffect, useState } from "react";
 import { Blocking } from "../../components/Blocking";
@@ -119,6 +120,7 @@ type BuyState =
 
 function BuyCard() {
   const { api, auth, keys, credits, setCredits, session } = useApp();
+  const tip = useExplained("voucher");
   const [state, setState] = useState<BuyState>({ kind: "idle" });
   // Whether a place is free, as last asked afresh; null goes by the page's copy of the keyset.
   const [placesFree, setPlacesFree] = useState<boolean | null>(null);
@@ -168,7 +170,12 @@ function BuyCard() {
 
   return (
     <Card
-      title="Buy a voucher"
+      title={
+        <>
+          Buy a voucher
+          {tip.info}
+        </>
+      }
       description={
         credits === undefined || credits === null
           ? "Each voucher activates one dedicated IP for 30 days. Your credit balance shows after your first voucher."
@@ -183,6 +190,7 @@ function BuyCard() {
         )
       }
     >
+      {tip.panel}
       <p className="muted small">
         Each month of Dedicated IP you buy adds one credit.{" "}
         <a href="#/app/checkout/dedicated-ip">Add Dedicated IP months</a>

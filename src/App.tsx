@@ -15,6 +15,8 @@ import { Home } from "./pages/app/Home";
 import { Shell } from "./pages/app/Shell";
 import { AuthPage } from "./pages/Auth";
 import { Landing } from "./pages/Landing";
+import { faqTopic } from "./lib/help";
+import { FaqPage } from "./pages/Faq";
 import { type LegalDoc, LegalPage } from "./pages/Legal";
 import {
   AppContext,
@@ -107,7 +109,7 @@ function Main({ api, auth, buyerAuth, mock }: Pick<AppState, "api" | "auth" | "b
     ? path === "/" || AUTH_PAGES.has(path) || path === "/reset" ? "/app" : null
     : path === "/reset"
     ? "/signin"
-    : path === "/" || AUTH_PAGES.has(path) || path.startsWith("/app") || path in LEGAL_PAGES
+    : path === "/" || AUTH_PAGES.has(path) || path.startsWith("/app") || path in LEGAL_PAGES || faqTopic(path) !== undefined
     ? null
     : "/";
   useEffect(() => {
@@ -128,6 +130,7 @@ function Main({ api, auth, buyerAuth, mock }: Pick<AppState, "api" | "auth" | "b
   else if (path === "/signup") page = <AuthPage key="signup" mode="signup" />;
   else if (path === "/forgot") page = <AuthPage key="forgot" mode="forgot" />;
   else if (path in LEGAL_PAGES) page = <LegalPage doc={LEGAL_PAGES[path]} />;
+  else if (faqTopic(path) !== undefined) page = <FaqPage key={path} open={faqTopic(path) ?? null} />;
   else if (path.startsWith("/app")) page = <Shell path={path}>{appPage(path)}</Shell>;
   else page = <Landing />;
 

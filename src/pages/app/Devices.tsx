@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { DeviceGuide } from "../../components/DeviceGuide";
+import { Explained } from "../../components/Explained";
 import { Icon } from "../../components/Icon";
 import { Blocking } from "../../components/Blocking";
 import { QrCode } from "../../components/QrCode";
@@ -10,7 +11,6 @@ import {
   CONNECTION_CHOICES,
   DEFAULT_FILTER,
   deviceError,
-  FAMILY_LIMITS,
   FILTER_CHOICES,
   filterName,
   filterStatus,
@@ -19,7 +19,6 @@ import {
   removeDevice,
   renewDevice,
   setDeviceFilter,
-  SHIELD_LIMITS,
 } from "../../devices";
 import type { AccountDevice, VpnLocation } from "../../lib/api";
 import { GUIDE_TITLE } from "../../lib/deviceGuides";
@@ -266,16 +265,30 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
           : "Works until your plan ends"}
       </p>
 
-      <p className="device-meta">
-        <Icon name="wifi" size={16} />
-        {connectionLabel(device)}
-      </p>
+      <Explained topic="connection">
+        {(info) => (
+          <p className="device-meta">
+            <Icon name="wifi" size={16} />
+            <span>
+              {connectionLabel(device)}
+              {info}
+            </span>
+          </p>
+        )}
+      </Explained>
 
       {routeLabel(device) && (
-        <p className="device-meta">
-          <Icon name="server" size={16} />
-          {routeLabel(device)}
-        </p>
+        <Explained topic="servers">
+          {(info) => (
+            <p className="device-meta">
+              <Icon name="server" size={16} />
+              <span>
+                {routeLabel(device)}
+                {info}
+              </span>
+            </p>
+          )}
+        </Explained>
       )}
 
       {config && (
@@ -561,10 +574,21 @@ function AddDeviceWizard() {
               />
             )}
           </Field>
+          <p className="muted wizard-note">
+            Not sure what to pick? The recommended choices suit most people.{" "}
+            <a href="#/faq/device-choices" target="_blank" rel="noopener">
+              What each choice means
+            </a>
+          </p>
           <div className="field">
-            <span className="field-label" id="blocking-label">
-              Blocking
-            </span>
+            <Explained topic="blocking">
+              {(info) => (
+                <span className="field-label">
+                  <span id="blocking-label">Blocking</span>
+                  {info}
+                </span>
+              )}
+            </Explained>
             <div className="location-list filter-choices" role="radiogroup" aria-labelledby="blocking-label">
               {FILTER_CHOICES.map((c) => (
                 <button
@@ -587,13 +611,19 @@ function AddDeviceWizard() {
               ))}
             </div>
             <p className="field-hint">
-              {SHIELD_LIMITS} {filter === "family" ? `${FAMILY_LIMITS} ` : ""}You can change this later on the Devices page.
+              {filter === "family" ? "No filter catches everything, so use it with the device's own parental controls. " : ""}
+              You can change this any time on the device's card.
             </p>
           </div>
           <div className="field">
-            <span className="field-label" id="connection-label">
-              Connection
-            </span>
+            <Explained topic="connection">
+              {(info) => (
+                <span className="field-label">
+                  <span id="connection-label">Connection</span>
+                  {info}
+                </span>
+              )}
+            </Explained>
             <div className="location-list connection-choices" role="radiogroup" aria-labelledby="connection-label">
               {CONNECTION_CHOICES.map((c) => (
                 <button
@@ -615,11 +645,17 @@ function AddDeviceWizard() {
                 </button>
               ))}
             </div>
+            <p className="field-hint">Keep Standard unless this network blocks VPNs.</p>
           </div>
           <div className="field">
-            <span className="field-label" id="route-label">
-              Double VPN
-            </span>
+            <Explained topic="servers">
+              {(info) => (
+                <span className="field-label">
+                  <span id="route-label">Servers</span>
+                  {info}
+                </span>
+              )}
+            </Explained>
             <div className="location-list route-choices" role="radiogroup" aria-labelledby="route-label">
               {ROUTE_CHOICES.map((c) => (
                 <button
@@ -641,7 +677,7 @@ function AddDeviceWizard() {
                 </button>
               ))}
             </div>
-            {routeBlocked && <p className="field-hint">{routeBlocked}</p>}
+            <p className="field-hint">{routeBlocked ?? "One server suits most people."}</p>
           </div>
           <div className="wizard-actions">
             <button type="button" className="btn btn-primary" disabled={!platform} onClick={() => setStep(1)}>
@@ -653,7 +689,13 @@ function AddDeviceWizard() {
 
       {step === 1 && (
         <section className="card wizard">
-          <h2 className="card-title">Where should you appear to be?</h2>
+          <Explained topic="location">
+            {(info) => (
+              <h2 className="card-title">
+                Where should you appear to be? {info}
+              </h2>
+            )}
+          </Explained>
           {doubleVpn && (
             <p className="muted">
               With Double VPN, this is where your traffic leaves from. We pick a server in another country for it to come

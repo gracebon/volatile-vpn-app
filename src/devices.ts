@@ -124,14 +124,6 @@ export const FILTER_CHOICES: { filter: DnsFilter | null; label: string; short: s
 ];
 export const DEFAULT_FILTER: DnsFilter = "shield";
 
-/** Blocking works by name, which leaves some things out. Said wherever Shield is offered. */
-export const SHIELD_LIMITS =
-  "Shield can't block ads that come from the same address as what you're watching or reading, like YouTube's, and a few trackers hidden behind a site's own address can get through. Apps and browsers that use their own DNS skip it, like a browser's secure DNS or Android's Private DNS when you've chosen a provider there.";
-
-/** What the Family filter can't do, said wherever it's offered. */
-export const FAMILY_LIMITS =
-  "The Family filter can't catch every adult or gambling site, since new ones appear every day, and it can't filter what's inside big sites like search engines, social media and video sites. It also blocks the common ways around it, like other VPNs and well-known encrypted DNS services, but someone who knows how can still get past it, so use it with the device's own parental controls.";
-
 /** The device's filter, as the customer sees it. */
 export function filterLabel(filter: DnsFilter | undefined): string {
   return FILTER_CHOICES.find((c) => c.filter === (filter ?? null))?.label ?? "No blocking";

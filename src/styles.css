@@ -394,6 +394,57 @@ button {
   color: var(--muted);
 }
 
+/* A small "i" beside a label or choice, and the explanation it opens just below (components/Explained). */
+.tip-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0 -4px 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.tip-btn:hover,
+.tip-btn[aria-expanded="true"] {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+}
+
+.tip-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.tip-panel {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.tip-panel p {
+  margin: 0;
+}
+
+.tip-panel a {
+  justify-self: start;
+  font-weight: 600;
+}
+
 .form-link {
   justify-self: end;
   margin-top: -6px;
@@ -4229,6 +4280,54 @@ textarea.input {
   }
 }
 
+/* The FAQ page: every question, by topic (#/faq). */
+.faq-page {
+  padding-block: 32px 56px;
+}
+
+.faq-page-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.2rem);
+}
+
+.faq-group {
+  margin-top: 28px;
+}
+
+.faq-group-title {
+  margin: 0 0 10px;
+  font-size: 1.1rem;
+}
+
+/* An answer with several parts: tighter gaps between them, the usual space after the last. */
+.faq-item p:not(:last-child) {
+  padding-bottom: 10px;
+}
+
+.faq-list {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  color: var(--text-2);
+}
+
+.faq-list:last-child {
+  margin-bottom: 18px;
+}
+
+.faq-list li + li {
+  margin-top: 4px;
+}
+
+/* An answer opened from a link lands clear of the sticky header. */
+.faq-item {
+  scroll-margin-top: 96px;
+}
+
+.wizard-note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 .faq-more {
   margin: 20px 0 0;
   color: var(--muted);
@@ -4265,6 +4364,26 @@ textarea.input {
   .btn-sm,
   .segmented button {
     min-height: 44px;
+  }
+
+  /* The "i" keeps its size on the line; its tap area is the full 44px. */
+  .tip-btn {
+    width: 44px;
+    height: 44px;
+    margin: -10px -10px -10px -8px;
+    background: transparent;
+  }
+
+  .tip-btn:hover,
+  .tip-btn[aria-expanded="true"] {
+    background: transparent;
+  }
+
+  .tip-panel a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -10px;
   }
 
   .icon-btn {

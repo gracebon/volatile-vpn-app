@@ -1,3 +1,4 @@
+import { Explained, useExplained } from "../../components/Explained";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { authMessage, returnUrl } from "../../components/AuthForm";
 import { Icon } from "../../components/Icon";
@@ -230,7 +231,14 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
           {step === "choose" ? (
             <>
               <section className="card">
-                <h2 className="card-title">Plan</h2>
+                <Explained topic="paidOnce">
+                  {(info) => (
+                    <h2 className="card-title">
+                      Plan
+                      {info}
+                    </h2>
+                  )}
+                </Explained>
                 <div className="plan-options" role="radiogroup" aria-label="Plan">
                   {hasPlan && (
                     <button
@@ -387,7 +395,14 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
               )}
 
               <section className="card">
-                <h2 className="card-title">Payment</h2>
+                <Explained topic="payment">
+                  {(info) => (
+                    <h2 className="card-title">
+                      Payment
+                      {info}
+                    </h2>
+                  )}
+                </Explained>
                 {payOptions.data && choices.length > 0 ? (
                   <>
                     <PayMethodPicker
@@ -522,12 +537,23 @@ function AddOns({
   highlight?: boolean;
 }) {
   const { keys } = useApp();
+  const tip = useExplained("dedicatedIp");
   if (catalog.addons.length === 0) return null;
   // Every place taken: an add-on can still be bought, and waits in the account as a credit, refundable.
   // Every add-on so far is a Dedicated IP, which is what this notice is about.
   const soldOut = !!keys.data && keys.data.countries.length === 0;
   return (
-    <Card title={title} description={text} className={highlight ? "addons-card addon-offer-highlight" : "addons-card"}>
+    <Card
+      title={
+        <>
+          {title}
+          {tip.info}
+        </>
+      }
+      description={text}
+      className={highlight ? "addons-card addon-offer-highlight" : "addons-card"}
+    >
+      {tip.panel}
       <ul className="addon-options">
         {catalog.addons.map((addon) => (
           <li key={addon.id} className="addon-option">

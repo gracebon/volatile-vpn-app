@@ -1,3 +1,4 @@
+import { useExplained } from "../../components/Explained";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthForm } from "../../components/AuthForm";
 import { Icon } from "../../components/Icon";
@@ -57,13 +58,20 @@ function useBuyerCredits() {
 /** #/app/vouchers: buy plan time apart from the account that uses it, and spend it here. */
 export function PlanVouchers() {
   const w = useWallet();
+  const tip = useExplained("planVoucher");
   const mine = useMemo(() => w.vouchers.filter((v) => isPlanVoucher(v) && !v.spent_without_claim), [w.vouchers]);
   return (
     <>
       <PageHeader
-        title="Pay apart from your account"
+        title={
+          <>
+            Pay apart from your account
+            {tip.info}
+          </>
+        }
         description="Your bank and our payment provider see who pays. Plan vouchers keep that apart from the account you use."
       />
+      {tip.panel}
       <div className="account-grid">
         <div className="voucher-column">
           <SpendCard vouchers={mine} />
