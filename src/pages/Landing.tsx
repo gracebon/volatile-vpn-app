@@ -25,6 +25,11 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
     text: "We don't record which sites you visit, when you connect or where you connect from.",
   },
   {
+    icon: "shield",
+    title: "Shield",
+    text: "Stops ads, trackers and malware before they load, in your apps as well as your browser. You choose it for each device.",
+  },
+  {
     icon: "zap",
     title: "WireGuard",
     text: "A modern, lightweight protocol that connects quickly and is easy on your battery.",
@@ -83,6 +88,10 @@ const faq = (devices: number | null) => [
   {
     q: "Do you keep logs?",
     a: "No. Our servers keep everything in memory and record nothing about what you do online. We only keep what's needed to run your account, like your email address and plan.",
+  },
+  {
+    q: "What does Shield block?",
+    a: "Ads, trackers and malware, in your apps as well as your browser. When something asks for a blocked address, Shield answers that it doesn't exist, so it never loads, and we keep no record of what was asked. It works by address, so it can't block ads that come from the same address as what you're watching or reading, like YouTube's, and a few trackers hidden behind a site's own address can get through. Apps and browsers that use their own DNS skip Shield, like a browser's secure DNS or Android's Private DNS when you've chosen a provider there. Shield is on for new devices and dedicated IPs. If a site or app doesn't work, turn it off on that device's card and set the device up again.",
   },
   {
     q: "Which devices can I use?",

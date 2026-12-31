@@ -1,5 +1,6 @@
 import { isDedicatedIpVoucher } from "../../lib/planVouchers";
 import { useCallback, useEffect, useState } from "react";
+import { Blocking } from "../../components/Blocking";
 import { Icon } from "../../components/Icon";
 import { QrCode } from "../../components/QrCode";
 import { Badge, Card, Flag, Notice, PageHeader, Place, Spinner } from "../../components/ui";
@@ -17,8 +18,9 @@ import {
   renewRequest,
   VoucherError,
 } from "../../lib/voucher";
+import { DEFAULT_FILTER } from "../../devices";
 import { applyStatus, newId, type StoredExit, type StoredVoucher } from "../../lib/wallet";
-import { configFileName, generateKeyPair, renderConfig, supportsX25519 } from "../../lib/wireguard";
+import { configFileName, type DnsFilter, generateKeyPair, renderConfig, supportsX25519 } from "../../lib/wireguard";
 import { accessToken, describeError, FriendlyError, keepVoucher, useApp, useWallet, wallet } from "../../services";
 import { TermsCheckbox } from "../../components/Terms";
 
@@ -332,6 +334,7 @@ function ActivateCard({ vouchers }: { vouchers: StoredVoucher[] }) {
             valid_until: exit.valid_until,
             redeemed_at: Date.now(),
             status: exit.status,
+            filter: DEFAULT_FILTER,
           },
         ],
       }));
@@ -561,17 +564,26 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
   const { api } = useApp();
   const { checking, error, check } = useExitStatus(api, exit.claim);
   const [setup, setSetup] = useState<"none" | "qr">("none");
-  const config = exit.status === "ready" && exit.wireguard ? renderConfig(exit.private_key, exit.wireguard) : null;
+  const config = exit.status === "ready" && exit.wireguard ? renderConfig(exit.private_key, exit.wireguard, exit.filter) : null;
   const fileName = configFileName(exit.country, n);
   const rebuilt = exit.status === "provisioning" && !!exit.wireguard;
   const label = EXIT_LABELS[exit.status];
   const renewable = exit.status === "pending" || exit.status === "provisioning" || exit.status === "ready";
 
-  const seen = () => {
-    if (exit.config_changed) {
-      wallet.update((w) => ({ ...w, exits: w.exits.map((e) => (e.id === exit.id ? { ...e, config_changed: false } : e)) }));
-    }
+  const change = (f: (e: StoredExit) => StoredExit) =>
+    wallet.update((w) => ({ ...w, exits: w.exits.map((e) => (e.id === exit.id ? f(e) : e)) }));
+  const delivered = () => {
+    if (!exit.delivered) change((e) => ({ ...e, delivered: true }));
   };
+  // Only the customer knows when the device has its new setup, so the
+  // reminder stays until they say so: opening or downloading isn't enough.
+  const setUpAgain = () => change(({ config_changed: _c, filter_changed: _f, ...e }) => ({ ...e, delivered: true }));
+  const setFilter = (filter: DnsFilter | null) =>
+    change(({ filter: _old, ...e }) => ({
+      ...e,
+      ...(filter && { filter }),
+      ...(e.delivered && { filter_changed: true }),
+    }));
 
   const remove = () => {
     if (
@@ -632,11 +644,20 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
           has been removed. If you think this is a mistake, contact us.
         </Notice>
       )}
-      {config && exit.config_changed && (
-        <Notice tone="warning" title="New settings available">
-          Your server restarted with new keys. Set it up in WireGuard again to keep connecting.
+      {config && (exit.config_changed || exit.filter_changed) && (
+        <Notice tone="warning" title={exit.config_changed ? "New settings available" : "Set it up again"}>
+          <p>
+            {exit.config_changed
+              ? "Your server restarted with new keys. Set it up in WireGuard again to keep connecting."
+              : `Scan the new QR code or import the new file, and Shield ${exit.filter ? "starts" : "stops"} blocking.`}
+          </p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={setUpAgain}>
+            I've set it up again
+          </button>
         </Notice>
       )}
+
+      {config && <Blocking filter={exit.filter} pending={!!exit.filter_changed} onChange={setFilter} />}
 
       {config && (
         <div className="device-actions">
@@ -646,7 +667,7 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
             aria-expanded={setup === "qr"}
             onClick={() => {
               setSetup(setup === "qr" ? "none" : "qr");
-              seen();
+              delivered();
             }}
           >
             <Icon name="qr" size={16} /> {setup === "qr" ? "Hide QR code" : "QR code"}
@@ -656,7 +677,7 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
             className="btn btn-secondary btn-sm"
             onClick={() => {
               download(fileName, config);
-              seen();
+              delivered();
             }}
           >
             <Icon name="download" size={16} /> Download

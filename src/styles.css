@@ -2495,8 +2495,10 @@ a.stat:hover {
 
 .device-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
+  row-gap: 10px;
 }
 
 .device-icon {
@@ -2515,9 +2517,10 @@ a.stat:hover {
   color: #fff;
 }
 
+/* Room for a place name: on a narrow card the status badge moves to its own line instead. */
 .device-titles {
   flex: 1;
-  min-width: 0;
+  min-width: 7.5rem;
 }
 
 .device-name {
@@ -2826,6 +2829,11 @@ a.stat:hover {
   font-size: 0.82rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A choice's description is a sentence: it wraps instead of being cut. */
+.filter-choices .location-text small {
+  white-space: normal;
 }
 
 .success-head {

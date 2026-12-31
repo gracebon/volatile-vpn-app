@@ -118,6 +118,21 @@ describe("backups", () => {
     expect(readBackup(text)).toEqual(wallet);
   });
 
+  it("keep what an exit's DNS blocks and whether its device still needs the change, and drop a filter this app doesn't know", () => {
+    const w = readWallet({
+      vouchers: [],
+      exits: [
+        { ...exit, filter: "shield", filter_changed: true, delivered: true },
+        { ...exit, id: "e2", claim: "D".repeat(43), filter: "everything", filter_changed: "yes" },
+      ],
+      devices: [],
+    });
+    expect(w.exits[0]).toMatchObject({ filter: "shield", filter_changed: true, delivered: true });
+    expect(w.exits[1]).not.toHaveProperty("filter");
+    expect(w.exits[1]).not.toHaveProperty("filter_changed");
+    expect(readBackup(backupJson(w))).toEqual(w);
+  });
+
   it("merge without duplicates or replacements", () => {
     const current: Wallet = { vouchers: [voucher], exits: [exit], devices: [device] };
     const other = { ...device, id: "1c7d2b6f-2a7f-4d2c-8c2f-6d3a1c4e5f60", name: "My Mac", platform: "mac" as const };
@@ -177,6 +192,20 @@ describe("devices", () => {
     expect(applySession(first, session()).config_changed).toBeUndefined();
     expect(applySession(first, session({ ...settings, address: "10.64.9.9/32" })).config_changed).toBe(true);
     expect(applySession(first, session({ ...settings, server_public_key: KEY_A })).config_changed).toBe(true);
+  });
+
+  it("remember what their DNS blocks, through a new session and a backup, and drop a filter this app doesn't know", () => {
+    const w = readWallet({
+      vouchers: [],
+      exits: [],
+      devices: [{ ...device, filter: "shield" }, { ...device, id: "7f1b6c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b", filter: "everything" }],
+    });
+    expect(w.devices[0].filter).toBe("shield");
+    expect(w.devices[1]).not.toHaveProperty("filter");
+    const set = applySession(w.devices[0], session());
+    expect(set.filter).toBe("shield");
+    const wallet: Wallet = { vouchers: [], exits: [], devices: [set] };
+    expect(readBackup(backupJson(wallet))).toEqual(wallet);
   });
 
   it("stand with their server as the account's device list shows it", () => {

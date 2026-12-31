@@ -9,7 +9,7 @@ import type { IconName } from "./components/Icon";
 import { type AccountDevice, type Api, ApiError } from "./lib/api";
 import { countryName } from "./lib/format";
 import { applySession, deviceStatus, type Platform, type StoredDevice } from "./lib/wallet";
-import { generateKeyPair, supportsX25519 } from "./lib/wireguard";
+import { type DnsFilter, generateKeyPair, supportsX25519 } from "./lib/wireguard";
 import { accessToken, describeError, FriendlyError, type Plan, useApp, wallet } from "./services";
 
 export const PLATFORM_INFO: Record<
@@ -73,6 +73,44 @@ export const PLATFORM_INFO: Record<
   },
 };
 
+/**
+ * What a new device's DNS can block, for the customer. Shield is the default:
+ * it stops ads, trackers and malware across the whole device, and a site that
+ * breaks is one change away on the Devices page.
+ */
+export const FILTER_CHOICES: { filter: DnsFilter | null; label: string; text: string }[] = [
+  { filter: "shield", label: "Shield", text: "Blocks ads, trackers and malware in your apps and browser." },
+  { filter: null, label: "No blocking", text: "Everything loads as it is." },
+];
+export const DEFAULT_FILTER: DnsFilter = "shield";
+
+/** Blocking works by name, which leaves some things out. Said wherever Shield is offered. */
+export const SHIELD_LIMITS =
+  "Shield can't block ads that come from the same address as what you're watching or reading, like YouTube's, and a few trackers hidden behind a site's own address can get through. Apps and browsers that use their own DNS skip it, like a browser's secure DNS or Android's Private DNS when you've chosen a provider there.";
+
+/** The device's filter, as the customer sees it. */
+export function filterLabel(filter: DnsFilter | undefined): string {
+  return FILTER_CHOICES.find((c) => c.filter === (filter ?? null))?.label ?? "No blocking";
+}
+
+/**
+ * Changes what a device's DNS blocks. Only its config's DNS line changes, so
+ * nothing is sent anywhere; the device needs the new setup to use it.
+ */
+export function setDeviceFilter(device: StoredDevice, filter: DnsFilter | null): void {
+  if ((device.filter ?? null) === filter) return;
+  wallet.update((w) => ({
+    ...w,
+    devices: w.devices.map((d) => {
+      if (d.id !== device.id) return d;
+      const next: StoredDevice = { ...d, ...(d.wireguard && { config_changed: true }) };
+      if (filter) next.filter = filter;
+      else delete next.filter;
+      return next;
+    }),
+  }));
+}
+
 export function isActive(d: StoredDevice, now = Date.now()): boolean {
   return !!d.wireguard && !!d.expires_at && Date.parse(d.expires_at) > now;
 }
@@ -127,7 +165,7 @@ function connectBody(d: StoredDevice) {
 export async function addDevice(
   api: Api,
   auth: AuthClient,
-  input: { name: string; platform: Platform; country: string | null },
+  input: { name: string; platform: Platform; country: string | null; filter: DnsFilter | null },
   setPlan: (p: Plan) => void,
 ): Promise<StoredDevice> {
   if (!(await supportsX25519())) {
@@ -145,6 +183,7 @@ export async function addDevice(
     public_key: pair.publicKey,
     country: input.country,
     created_at: Date.now(),
+    ...(input.filter && { filter: input.filter }),
   };
   save(device);
   try {

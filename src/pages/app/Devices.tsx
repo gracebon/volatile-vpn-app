@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
+import { Blocking } from "../../components/Blocking";
 import { QrCode } from "../../components/QrCode";
 import { Badge, EmptyState, Field, Flag, LoadMeter, Notice, PageHeader, Place, Spinner } from "../../components/ui";
-import { addDevice, deviceError, isActive, PLATFORM_INFO, removeDevice, renewDevice } from "../../devices";
+import {
+  addDevice,
+  DEFAULT_FILTER,
+  deviceError,
+  FILTER_CHOICES,
+  filterLabel,
+  isActive,
+  PLATFORM_INFO,
+  removeDevice,
+  renewDevice,
+  setDeviceFilter,
+  SHIELD_LIMITS,
+} from "../../devices";
 import type { AccountDevice, VpnLocation } from "../../lib/api";
 import { countryName, dateOf, download } from "../../lib/format";
 import { deviceStatus, PLATFORMS, type Platform, type StoredDevice } from "../../lib/wallet";
-import { configFileName, renderConfig } from "../../lib/wireguard";
+import { configFileName, type DnsFilter, renderConfig } from "../../lib/wireguard";
 import { SignInGate } from "../../components/SignInGate";
 import { accessToken, navigate, useApp, useWallet, wallet } from "../../services";
 
@@ -144,17 +157,20 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
   const [panel, setPanel] = useState<"none" | "setup">("none");
   const [busy, setBusy] = useState<null | "renew" | "remove">(null);
   const [error, setError] = useState<string | null>(null);
+  // Set when the customer changes the filter here, to say what the new setup does.
+  const [toggled, setToggled] = useState(false);
   // An ended setup no longer connects: only setting it up again helps.
-  const config = device.wireguard && status !== "ended" ? renderConfig(device.private_key, device.wireguard) : null;
+  const config = device.wireguard && status !== "ended" ? renderConfig(device.private_key, device.wireguard, device.filter) : null;
   const fileName = configFileName(device.node_country ?? device.country ?? "vpn");
 
-  const seen = () => {
-    if (device.config_changed) {
-      wallet.update((w) => ({
-        ...w,
-        devices: w.devices.map((d) => (d.id === device.id ? { ...d, config_changed: false } : d)),
-      }));
-    }
+  // Only the customer knows when the device has its new setup, so the
+  // reminder stays until they say so: opening or downloading isn't enough.
+  const setUpAgain = () => {
+    wallet.update((w) => ({
+      ...w,
+      devices: w.devices.map((d) => (d.id === device.id ? { ...d, config_changed: false } : d)),
+    }));
+    setToggled(false);
   };
 
   async function renew() {
@@ -212,7 +228,14 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
 
       {device.config_changed && status !== "ended" && (
         <Notice tone="warning" title="Set this device up again">
-          Its server settings changed. Scan the new QR code or import the new file to keep connecting.
+          <p>
+            {toggled
+              ? `Scan the new QR code or import the new file, and Shield ${device.filter ? "starts" : "stops"} blocking on ${device.name}.`
+              : "Its settings changed. Scan the new QR code or import the new file to use them."}
+          </p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={setUpAgain}>
+            I've set it up again
+          </button>
         </Notice>
       )}
 
@@ -231,16 +254,24 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
           : "Works until your plan ends"}
       </p>
 
+      {config && (
+        <Blocking
+          filter={device.filter}
+          pending={!!device.config_changed}
+          onChange={(filter) => {
+            setDeviceFilter(device, filter);
+            setToggled(true);
+          }}
+        />
+      )}
+
       <div className="device-actions">
         {config && (
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             aria-expanded={panel === "setup"}
-            onClick={() => {
-              setPanel(panel === "setup" ? "none" : "setup");
-              seen();
-            }}
+            onClick={() => setPanel(panel === "setup" ? "none" : "setup")}
           >
             <Icon name="qr" size={16} /> {panel === "setup" ? "Hide setup" : "Set up"}
           </button>
@@ -249,10 +280,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => {
-              download(fileName, config);
-              seen();
-            }}
+            onClick={() => download(fileName, config)}
           >
             <Icon name="download" size={16} /> Download
           </button>
@@ -365,6 +393,7 @@ function AddDeviceWizard() {
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [name, setName] = useState("");
   const [country, setCountry] = useState<string | null>(null);
+  const [filter, setFilter] = useState<DnsFilter | null>(DEFAULT_FILTER);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -390,7 +419,7 @@ function AddDeviceWizard() {
     setBusy(true);
     setError(null);
     try {
-      setCreated(await addDevice(api, auth, { name, platform, country }, setPlan));
+      setCreated(await addDevice(api, auth, { name, platform, country, filter }, setPlan));
       devices.refresh();
       setStep(2);
     } catch (e) {
@@ -400,7 +429,7 @@ function AddDeviceWizard() {
     }
   }
 
-  const config = created?.wireguard ? renderConfig(created.private_key, created.wireguard) : null;
+  const config = created?.wireguard ? renderConfig(created.private_key, created.wireguard, created.filter) : null;
 
   return (
     <>
@@ -448,6 +477,33 @@ function AddDeviceWizard() {
               />
             )}
           </Field>
+          <div className="field">
+            <span className="field-label" id="blocking-label">
+              Blocking
+            </span>
+            <div className="location-list filter-choices" role="radiogroup" aria-labelledby="blocking-label">
+              {FILTER_CHOICES.map((c) => (
+                <button
+                  key={c.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={filter === c.filter}
+                  className="location"
+                  onClick={() => setFilter(c.filter)}
+                >
+                  <span className="location-icon">
+                    <Icon name={c.filter ? "shield" : "globe"} size={20} />
+                  </span>
+                  <span className="location-text">
+                    <strong>{c.label}</strong>
+                    <small>{c.text}</small>
+                  </span>
+                  {c.filter === DEFAULT_FILTER && <Badge tone="brand">Recommended</Badge>}
+                </button>
+              ))}
+            </div>
+            <p className="field-hint">{SHIELD_LIMITS} You can change this later on the Devices page.</p>
+          </div>
           <div className="wizard-actions">
             <button type="button" className="btn btn-primary" disabled={!platform} onClick={() => setStep(1)}>
               Continue <Icon name="arrowRight" size={18} />
@@ -543,6 +599,10 @@ function AddDeviceWizard() {
               <h2 className="card-title">{created.name} is ready</h2>
               <p className="muted">
                 {created.node_country ? <Place country={created.node_country} city={created.node_city} /> : null}
+              </p>
+              <p className="device-meta">
+                <Icon name="shield" size={16} />
+                {created.filter ? `${filterLabel(created.filter)} is on` : "Shield is off"}
               </p>
             </div>
           </div>

@@ -1,6 +1,7 @@
 // The device's WireGuard identity and its tunnel config. The private key is
 // generated here (WebCrypto X25519) and never leaves the device: the panel
-// only ever receives the public key, and the config is rendered locally.
+// only ever receives the public key, and the config is rendered locally. So
+// is its DNS line: our account servers never learn which filter a device uses.
 import { base64, fromBase64, fromBase64url } from "./bytes";
 
 /** 32 bytes of base64; the 43rd character carries two zero padding bits (as validate.ts checks). */
@@ -120,14 +121,32 @@ export function parseServerSettings(raw: unknown): ServerSettings | null {
   return { endpoint: `${host}:${port}`, server_public_key, address };
 }
 
-/** The same wg-quick file the panel's template describes, with this device's private key in place. */
-export function renderConfig(privateKey: string, s: WireGuardSettings): string {
+/**
+ * What a device's DNS blocks, chosen in its setup. Each choice is an address
+ * that every one of our servers answers the same way, so a saved setup keeps
+ * it on any server. Shield answers like the server's own resolver, except
+ * that ad, tracker and malware names don't exist. Without a choice, the DNS
+ * line is the server's own resolver, which blocks nothing.
+ */
+export const DNS_FILTERS = { shield: "10.53.0.2" } as const;
+export type DnsFilter = keyof typeof DNS_FILTERS;
+
+export function isDnsFilter(v: unknown): v is DnsFilter {
+  return typeof v === "string" && Object.hasOwn(DNS_FILTERS, v);
+}
+
+/**
+ * The same wg-quick file the panel's template describes, with this device's
+ * private key in place, and its DNS line on the filter it chose, if any.
+ */
+export function renderConfig(privateKey: string, s: WireGuardSettings, filter?: DnsFilter): string {
   if (!WG_KEY.test(privateKey)) throw new Error("not a WireGuard private key");
+  if (filter !== undefined && !isDnsFilter(filter)) throw new Error("not a DNS filter");
   return [
     "[Interface]",
     `PrivateKey = ${privateKey}`,
     `Address = ${s.address}`,
-    `DNS = ${s.dns}`,
+    `DNS = ${filter ? DNS_FILTERS[filter] : s.dns}`,
     "",
     "[Peer]",
     `PublicKey = ${s.server_public_key}`,

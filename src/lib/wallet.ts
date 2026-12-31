@@ -8,7 +8,7 @@
 // before the voucher is sent, so a lost answer can be retried with the same key.
 import type { AccountDevice, DeviceSession, ExitStatus, ExitView } from "./api";
 import type { Transport, Voucher } from "./voucher";
-import { WG_KEY, type WireGuardSettings } from "./wireguard";
+import { type DnsFilter, isDnsFilter, WG_KEY, type WireGuardSettings } from "./wireguard";
 
 export interface RedemptionAttempt {
   country: string;
@@ -44,6 +44,12 @@ export interface StoredExit {
   /** A rebuild changed the settings since the config was last saved or scanned. */
   config_changed?: boolean;
   checked_at?: number;
+  /** What its DNS blocks. Only the config's DNS line changes; the server answers each filter on its own address. */
+  filter?: DnsFilter;
+  /** The filter changed since the device last took its setup. */
+  filter_changed?: boolean;
+  /** Its settings were shown as a QR code or downloaded, so a change means setting it up again. */
+  delivered?: boolean;
 }
 
 export const PLATFORMS = ["iphone", "android", "mac", "windows", "linux"] as const;
@@ -64,7 +70,9 @@ export interface StoredDevice {
   node_city?: string | null;
   wireguard?: WireGuardSettings;
   expires_at?: string;
-  /** A new session replaced the settings since the config was last saved or scanned. */
+  /** What its DNS blocks (its config's DNS line); absent for nothing. */
+  filter?: DnsFilter;
+  /** A new session or filter replaced the settings since the config was last saved or scanned. */
   config_changed?: boolean;
 }
 
@@ -148,6 +156,9 @@ function readExit(e: unknown): StoredExit | null {
     ...(wireguard && { wireguard }),
     ...(e.config_changed === true && { config_changed: true }),
     ...(typeof e.checked_at === "number" && { checked_at: e.checked_at }),
+    ...(isDnsFilter(e.filter) && { filter: e.filter }),
+    ...(e.filter_changed === true && { filter_changed: true }),
+    ...(e.delivered === true && { delivered: true }),
   };
 }
 
@@ -205,6 +216,7 @@ function readDevice(d: unknown): StoredDevice | null {
     ...(typeof d.node_city === "string" && { node_city: d.node_city }),
     ...(wireguard && { wireguard }),
     ...(typeof d.expires_at === "string" && !Number.isNaN(Date.parse(d.expires_at)) && { expires_at: d.expires_at }),
+    ...(isDnsFilter(d.filter) && { filter: d.filter }),
     ...(d.config_changed === true && { config_changed: true }),
   };
 }
