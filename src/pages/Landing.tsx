@@ -61,7 +61,7 @@ const WHY: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "shieldCheck",
     title: "Quantum-resistant everywhere",
-    text: "On by default for every connection: WireGuard, the OpenVPN option for networks that block it, and the links between our own servers.",
+    text: "On by default for every connection: WireGuard and the links between our own servers.",
   },
 ];
 
