@@ -46,26 +46,73 @@ export function rememberBuyerOrder(id: string): void {
 type Acceptance = { version: number; terms_sha256: string; aup_sha256: string };
 
 /**
- * A session for the buying account: the one kept here, or a new account key
- * made now. The customer accepted the terms on this page, so the buying
- * account carries that acceptance too.
+ * Signs the buying account in with this device's key: the only way it ever signs in.
+ * Null when this device has no buying key and `create` is false. The customer accepted
+ * the terms on this page, so the buying account carries that acceptance too.
  */
-export async function buyerToken(api: Api, buyerAuth: AuthClient, terms: Acceptance | null): Promise<string> {
-  let token = (await buyerAuth.getSession()).data.session?.access_token ?? null;
-  if (!token) {
-    let key = savedBuyerKey();
-    if (!key) {
-      key = await api.createAccountKey(terms);
-      store()?.setItem(KEY, key);
-    }
-    const { data, error } = await buyerAuth.signInWithPassword(keyCredentials(key)!);
-    if (error || !data.session) throw error ?? new Error("the buying account didn't sign in");
-    token = data.session.access_token;
+async function signInBuyer(api: Api, buyerAuth: AuthClient, create: boolean, terms: Acceptance | null): Promise<string | null> {
+  let key = savedBuyerKey();
+  if (!key) {
+    if (!create) return null;
+    key = await api.createAccountKey(terms);
+    store()?.setItem(KEY, key);
   }
+  const credentials = keyCredentials(key);
+  if (!credentials) throw new Error("this device's buying key is damaged");
+  const { data, error } = await buyerAuth.signInWithPassword(credentials);
+  if (error || !data.session) throw error ?? new Error("the buying account didn't sign in");
+  // Paying apart only holds if this is the account the key names, never the customer's own.
+  if (data.user?.email?.toLowerCase() !== credentials.email) {
+    await buyerAuth.signOut({ scope: "local" }).catch(() => undefined);
+    throw new Error("the buying account didn't sign in");
+  }
+  const token = data.session.access_token;
   if (terms) {
     const status = await api.legalStatus(token);
     // accepted_at is for the version in force: null until this account accepts it.
     if (!status.accepted_at) await api.legalAccept(token, terms);
   }
   return token;
+}
+
+let buyerTurn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs one task as the buying account (buying, checking orders, collecting, asking for a
+ * refund), then signs it out everywhere, which deletes its sessions on the server. Its
+ * session never outlives the task and is never refreshed next to the customer's, so the
+ * two accounts aren't signed in side by side for anyone to pair. Tasks run one at a time,
+ * so one task's sign-out never cuts another short. Null when this device has no buying
+ * key and `create` is false.
+ */
+export function withBuyer<T>(
+  api: Api,
+  buyerAuth: AuthClient,
+  options: { create?: boolean; terms?: Acceptance | null },
+  task: (token: string) => Promise<T>,
+): Promise<T | null> {
+  const run = buyerTurn.then(async () => {
+    const token = await signInBuyer(api, buyerAuth, options.create ?? false, options.terms ?? null);
+    if (!token) return null;
+    try {
+      return await task(token);
+    } finally {
+      await buyerAuth.signOut({ scope: "global" }).catch(() => undefined);
+    }
+  });
+  buyerTurn = run.catch(() => undefined);
+  return run;
+}
+
+/**
+ * Earlier versions kept the buying account signed in on this device, refreshed next to
+ * the customer's own session. That saved session is dropped here; the next task signs it
+ * out on the server too (scope "global").
+ */
+export function forgetSavedBuyerSession(): void {
+  try {
+    store()?.removeItem("vvpn.buyer.auth");
+  } catch {
+    // Storage blocked: nothing was kept either.
+  }
 }

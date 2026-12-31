@@ -12,7 +12,8 @@ import {
   type VpnLocation,
 } from "./lib/api";
 import { acceptanceOf, type TermsAcceptance } from "./legal";
-import { createAuth } from "./lib/auth";
+import { createAuth, dropSessionFromAddress } from "./lib/auth";
+import { forgetSavedBuyerSession } from "./lib/planVouchers";
 import { MOCK_ENDPOINTS, readEndpoints } from "./lib/config";
 import type { PaymentOptions } from "./lib/payments";
 import { type Catalog, catalogRows, parseCatalog } from "./lib/pricing";
@@ -27,9 +28,19 @@ function setup(): Services {
   try {
     const mock = import.meta.env.MODE === "mock";
     const endpoints = mock ? MOCK_ENDPOINTS : readEndpoints(import.meta.env);
-    // The buying account for plan vouchers keeps its own session, so paying apart
-    // from the customer's account never signs them out of it (lib/planVouchers.ts).
-    return { ok: true, mock, endpoints, api: createApi(endpoints), auth: createAuth(endpoints), buyerAuth: createAuth(endpoints, "vvpn.buyer.auth") };
+    // The buying account for plan vouchers has a client of its own, so paying apart from
+    // the customer's account never signs them out of it. Its session lives in memory for
+    // one task at a time and never comes from an email link (lib/planVouchers.ts).
+    forgetSavedBuyerSession();
+    dropSessionFromAddress();
+    return {
+      ok: true,
+      mock,
+      endpoints,
+      api: createApi(endpoints),
+      auth: createAuth(endpoints, { fromEmailLinks: true }),
+      buyerAuth: createAuth(endpoints, { storageKey: "vvpn.buyer.auth", persist: false }),
+    };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
