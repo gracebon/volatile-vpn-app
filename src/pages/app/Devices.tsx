@@ -23,6 +23,7 @@ import {
 } from "../../devices";
 import type { AccountDevice, VpnLocation } from "../../lib/api";
 import { GUIDE_TITLE } from "../../lib/deviceGuides";
+import { doubleVpnUnavailable, ROUTE_CHOICES, routeLabel } from "../../lib/doubleVpn";
 import { countryName, dateOf, download } from "../../lib/format";
 import { ovpnFileName, renderOvpn } from "../../lib/openvpn";
 import { deviceStatus, isSetUp, PLATFORMS, type Platform, type StoredDevice } from "../../lib/wallet";
@@ -142,7 +143,8 @@ function ElsewhereRow({ device }: { device: AccountDevice }) {
       <span className="mini-text">
         <strong>{place}</strong>
         <span>
-          {device.protocol === "openvpn" ? "Blocked-network mode" : "WireGuard"}, until {dateOf(device.expires_at)}
+          {device.protocol === "openvpn" ? "Blocked-network mode" : device.entry ? "WireGuard with Double VPN" : "WireGuard"}, until{" "}
+          {dateOf(device.expires_at)}
           {device.node.online ? "" : ". Its server is offline"}
         </span>
         {error && <span className="row-error">{error}</span>}
@@ -268,6 +270,13 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
         <Icon name="wifi" size={16} />
         {connectionLabel(device)}
       </p>
+
+      {routeLabel(device) && (
+        <p className="device-meta">
+          <Icon name="server" size={16} />
+          {routeLabel(device)}
+        </p>
+      )}
 
       {config && (
         <p className="device-meta">
@@ -419,14 +428,17 @@ interface CountryGroup {
   code: string;
   cities: string[];
   load: number;
+  /** A Double VPN route can end here right now. */
+  double: boolean;
 }
 
 function groupByCountry(locations: VpnLocation[]): CountryGroup[] {
   const map = new Map<string, CountryGroup>();
   for (const l of locations) {
-    const g = map.get(l.country_code) ?? { code: l.country_code, cities: [], load: Infinity };
+    const g = map.get(l.country_code) ?? { code: l.country_code, cities: [], load: Infinity, double: false };
     if (l.city && !g.cities.includes(l.city)) g.cities.push(l.city);
     g.load = Math.min(g.load, l.load);
+    g.double ||= l.double_vpn;
     map.set(l.country_code, g);
   }
   return [...map.values()].sort((a, b) => countryName(a.code).localeCompare(countryName(b.code)));
@@ -456,12 +468,22 @@ function AddDeviceWizard() {
   const [country, setCountry] = useState<string | null>(null);
   const [filter, setFilter] = useState<DnsFilter | null>(DEFAULT_FILTER);
   const [connection, setConnection] = useState<Connection>("wireguard");
+  const [doubleVpn, setDoubleVpn] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<StoredDevice | null>(null);
 
   const groups = useMemo(() => groupByCountry(locations.data ?? []), [locations.data]);
+  // Double VPN needs the standard connection, and a route somewhere (unknown until the locations load).
+  const routeBlocked = doubleVpnUnavailable(connection, locations.data ? groups.some((g) => g.double) : null);
+  useEffect(() => {
+    if (routeBlocked && doubleVpn) setDoubleVpn(false);
+  }, [routeBlocked, doubleVpn]);
+  // A place no route can end at can't be chosen with Double VPN.
+  useEffect(() => {
+    if (doubleVpn && country && groups.some((g) => g.code === country && !g.double)) setCountry(null);
+  }, [doubleVpn, country, groups]);
   const q = query.trim().toLowerCase();
   const shown = q
     ? groups.filter((g) => countryName(g.code).toLowerCase().includes(q) || g.cities.some((c) => c.toLowerCase().includes(q)))
@@ -481,7 +503,7 @@ function AddDeviceWizard() {
     setBusy(true);
     setError(null);
     try {
-      setCreated(await addDevice(api, auth, { name, platform, country, filter, connection }, setPlan));
+      setCreated(await addDevice(api, auth, { name, platform, country, filter, connection, doubleVpn }, setPlan));
       devices.refresh();
       setStep(2);
     } catch (e) {
@@ -594,6 +616,33 @@ function AddDeviceWizard() {
               ))}
             </div>
           </div>
+          <div className="field">
+            <span className="field-label" id="route-label">
+              Double VPN
+            </span>
+            <div className="location-list route-choices" role="radiogroup" aria-labelledby="route-label">
+              {ROUTE_CHOICES.map((c) => (
+                <button
+                  key={c.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={doubleVpn === c.double}
+                  className="location"
+                  disabled={c.double && routeBlocked !== null}
+                  onClick={() => setDoubleVpn(c.double)}
+                >
+                  <span className="location-icon">
+                    <Icon name={c.double ? "server" : "zap"} size={20} />
+                  </span>
+                  <span className="location-text">
+                    <strong>{c.label}</strong>
+                    <small>{c.text}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {routeBlocked && <p className="field-hint">{routeBlocked}</p>}
+          </div>
           <div className="wizard-actions">
             <button type="button" className="btn btn-primary" disabled={!platform} onClick={() => setStep(1)}>
               Continue <Icon name="arrowRight" size={18} />
@@ -605,6 +654,12 @@ function AddDeviceWizard() {
       {step === 1 && (
         <section className="card wizard">
           <h2 className="card-title">Where should you appear to be?</h2>
+          {doubleVpn && (
+            <p className="muted">
+              With Double VPN, this is where your traffic leaves from. We pick a server in another country for it to come
+              in through.
+            </p>
+          )}
           <button
             type="button"
             className="location location-best"
@@ -616,7 +671,7 @@ function AddDeviceWizard() {
             </span>
             <span className="location-text">
               <strong>Fastest available</strong>
-              <small>We'll pick the least busy server for you</small>
+              <small>{doubleVpn ? "We'll pick the quickest route for you" : "We'll pick the least busy server for you"}</small>
             </span>
             <Badge tone="brand">Recommended</Badge>
           </button>
@@ -648,23 +703,31 @@ function AddDeviceWizard() {
           {groups.length > 0 && shown.length === 0 && <p className="muted">No locations match “{query}”.</p>}
 
           <div className="location-list" role="radiogroup" aria-label="Location">
-            {shown.map((g) => (
-              <button
-                key={g.code}
-                type="button"
-                role="radio"
-                aria-checked={country === g.code}
-                className="location"
-                onClick={() => setCountry(g.code)}
-              >
-                <Flag code={g.code} />
-                <span className="location-text">
-                  <strong>{countryName(g.code)}</strong>
-                  {g.cities.length > 0 && <small>{g.cities.join(", ")}</small>}
-                </span>
-                <LoadMeter load={g.load} />
-              </button>
-            ))}
+            {shown.map((g) => {
+              const closed = doubleVpn && !g.double;
+              return (
+                <button
+                  key={g.code}
+                  type="button"
+                  role="radio"
+                  aria-checked={country === g.code}
+                  className="location"
+                  disabled={closed}
+                  onClick={() => setCountry(g.code)}
+                >
+                  <Flag code={g.code} />
+                  <span className="location-text">
+                    <strong>{countryName(g.code)}</strong>
+                    {closed ? (
+                      <small>No Double VPN here right now</small>
+                    ) : (
+                      g.cities.length > 0 && <small>{g.cities.join(", ")}</small>
+                    )}
+                  </span>
+                  {!closed && <LoadMeter load={g.load} />}
+                </button>
+              );
+            })}
           </div>
 
           {error && <Notice tone="danger">{error}</Notice>}
@@ -698,6 +761,12 @@ function AddDeviceWizard() {
                 <Icon name="wifi" size={16} />
                 {connectionLabel(created)}
               </p>
+              {routeLabel(created) && (
+                <p className="device-meta">
+                  <Icon name="server" size={16} />
+                  {routeLabel(created)}
+                </p>
+              )}
             </div>
           </div>
           {file && (

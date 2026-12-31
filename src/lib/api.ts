@@ -63,13 +63,25 @@ export interface VpnLocation {
   nodes: number;
   /** 0 (idle) to 1 (full); can exceed 1 under CPU pressure. */
   load: number;
+  /** Whether a Double VPN route can end here right now. */
+  double_vpn: boolean;
+}
+
+/** A shared server's place, as the app shows it. */
+export interface ServerPlace {
+  id: string;
+  country_code: string;
+  city: string | null;
 }
 
 /** POST /functions/v1/connect: a device's session on a shared server, with exactly one of its two settings. */
 export interface DeviceSession {
   expires_at: string;
   renewed: boolean;
-  node: { id: string; country_code: string; city: string | null };
+  /** For Double VPN, the exit: where the device appears to be. */
+  node: ServerPlace;
+  /** Double VPN: the server the device comes in through; null on one server. */
+  entry: ServerPlace | null;
   wireguard?: WireGuardSettings;
   /** Blocked-network mode; on a new token, with the secret this device must keep. */
   openvpn?: OpenVpnSettings;
@@ -82,6 +94,8 @@ export interface AccountDevice {
   /** When its setup ends: the end of the plan. */
   expires_at: string;
   node: { id: string; country_code: string; city: string | null; online: boolean };
+  /** Double VPN: the server it comes in through, and whether it's answering; null on one server. */
+  entry: (ServerPlace & { online: boolean }) | null;
   /** What a saved WireGuard setup must still match; null for OpenVPN. */
   wireguard: ServerSettings | null;
   /** What a saved blocked-network setup must still match; null for WireGuard. */
@@ -89,7 +103,8 @@ export interface AccountDevice {
 }
 
 export type ConnectRequest =
-  | { device_id: string; protocol: "wireguard"; public_key: string; country?: string }
+  /** `double_vpn`: a route through two servers in different countries; left out, the device keeps what it has. */
+  | { device_id: string; protocol: "wireguard"; public_key: string; country?: string; double_vpn?: boolean }
   /** Without `renew`, the server mints a token and shows its secret once; with it, the same token renews. */
   | { device_id: string; protocol: "openvpn"; renew?: { username: string; password: string }; country?: string };
 
@@ -340,8 +355,17 @@ export function parseLocations(raw: unknown): VpnLocation[] {
       city: typeof r.city === "string" && r.city.length <= 80 ? r.city : null,
       nodes: typeof r.nodes === "number" && Number.isInteger(r.nodes) && r.nodes > 0 ? r.nodes : 1,
       load: typeof r.load === "number" && Number.isFinite(r.load) && r.load >= 0 ? r.load : 0,
+      double_vpn: r.double_vpn === true,
     }];
   });
+}
+
+/** A server's place in an answer, or null unless it is exactly the expected shape. */
+function readPlace(raw: unknown): ServerPlace | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const p = raw as Record<string, unknown>;
+  if (typeof p.id !== "string" || typeof p.country_code !== "string" || !/^[A-Z]{2}$/.test(p.country_code)) return null;
+  return { id: p.id, country_code: p.country_code, city: typeof p.city === "string" ? p.city : null };
 }
 
 /**
@@ -362,10 +386,14 @@ export function parseDeviceSession(raw: unknown, held?: { username: string; pass
   ) {
     malformed("connection");
   }
+  // A Double VPN answer names the entry it comes in through; WireGuard only.
+  const entry = !openvpn && session.double_vpn === true ? readPlace(r.entry) : null;
+  if (!openvpn && session.double_vpn === true && !entry) malformed("connection");
   return {
     expires_at: new Date(expires).toISOString(),
     renewed: session.renewed === true,
     node: { id: node.id, country_code: node.country_code, city: typeof node.city === "string" ? node.city : null },
+    entry,
     ...(openvpn ? { openvpn: settings as OpenVpnSettings } : { wireguard: settings as WireGuardSettings }),
   };
 }
@@ -391,6 +419,7 @@ export function parseDevices(raw: unknown): AccountDevice[] {
     ) {
       return [];
     }
+    const entry = protocol === "wireguard" && d.double_vpn === true ? readPlace(d.entry) : null;
     return [{
       device_id: d.device_id,
       protocol,
@@ -401,6 +430,7 @@ export function parseDevices(raw: unknown): AccountDevice[] {
         city: typeof node.city === "string" ? node.city : null,
         online: node.online === true,
       },
+      entry: entry && { ...entry, online: (d.entry as Record<string, unknown>).online === true },
       wireguard,
       openvpn,
     }];

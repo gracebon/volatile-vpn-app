@@ -9,7 +9,7 @@
 import type { AccountDevice, DeviceSession, ExitStatus, ExitView } from "./api";
 import { type OpenVpnSettings, readOpenVpnSettings, sameServer } from "./openvpn";
 import type { Transport, Voucher } from "./voucher";
-import { type DnsFilter, isDnsFilter, WG_KEY, type WireGuardSettings } from "./wireguard";
+import { type DnsFilter, isDnsFilter, isTunnelMtu, WG_KEY, type WireGuardSettings } from "./wireguard";
 
 export interface RedemptionAttempt {
   country: string;
@@ -77,11 +77,16 @@ export interface StoredDevice {
   /** WireGuard only. */
   private_key?: string;
   public_key?: string;
-  /** The country asked for; null lets the server pick the best location. */
+  /** The country asked for; null lets the server pick the best location. With Double VPN, where it leaves from. */
   country: string | null;
   created_at: number;
   node_country?: string;
   node_city?: string | null;
+  /** Double VPN (WireGuard only): it comes in through one server and leaves from another, in another country. */
+  double_vpn?: true;
+  /** Double VPN: the server it comes in through, as its last session named it. */
+  entry_country?: string;
+  entry_city?: string | null;
   wireguard?: WireGuardSettings;
   /** Blocked-network mode's server and token, once it's set up. */
   openvpn?: OpenVpnSettings;
@@ -206,6 +211,7 @@ function readSettings(wg: unknown): WireGuardSettings | undefined {
       preshared_key: wg.preshared_key,
       address: wg.address,
       dns: wg.dns,
+      ...(isTunnelMtu(wg.mtu) && { mtu: wg.mtu }),
     }
     : undefined;
 }
@@ -235,6 +241,9 @@ function readDevice(d: unknown): StoredDevice | null {
     created_at: typeof d.created_at === "number" ? d.created_at : 0,
     ...(str(d.node_country, COUNTRY) && { node_country: d.node_country }),
     ...(typeof d.node_city === "string" && { node_city: d.node_city }),
+    ...(!openvpn && d.double_vpn === true && { double_vpn: true as const }),
+    ...(!openvpn && d.double_vpn === true && str(d.entry_country, COUNTRY) && { entry_country: d.entry_country }),
+    ...(!openvpn && d.double_vpn === true && typeof d.entry_city === "string" && { entry_city: d.entry_city }),
     ...(wireguard && { wireguard }),
     ...(typeof d.expires_at === "string" && !Number.isNaN(Date.parse(d.expires_at)) && { expires_at: d.expires_at }),
     ...(isDnsFilter(d.filter) && { filter: d.filter }),
@@ -253,11 +262,14 @@ export function applySession(d: StoredDevice, s: DeviceSession): StoredDevice {
   }
   const old = d.wireguard;
   const next = s.wireguard;
-  if (!next) return { ...d, ...place };
+  // Double VPN: where it comes in, as this session has it (another entry means another endpoint).
+  const { entry_country: _country, entry_city: _city, ...rest } = d;
+  const route = s.entry ? { entry_country: s.entry.country_code, entry_city: s.entry.city } : {};
+  if (!next) return { ...rest, ...place, ...route };
   const changed = !!old &&
     (old.server_public_key !== next.server_public_key || old.preshared_key !== next.preshared_key ||
-      old.endpoint !== next.endpoint || old.address !== next.address);
-  return { ...d, ...place, wireguard: next, ...(changed && { config_changed: true }) };
+      old.endpoint !== next.endpoint || old.address !== next.address || old.mtu !== next.mtu);
+  return { ...rest, ...place, ...route, wireguard: next, ...(changed && { config_changed: true }) };
 }
 
 /** Whether the device has a setup to scan or download: its first session came back. */
@@ -282,7 +294,8 @@ export function deviceStatus(d: StoredDevice, listed: AccountDevice[] | null): D
   if (!isSetUp(d) || !listed) return "unknown";
   const s = listed.find((x) => x.device_id === d.id);
   if (!s) return "ended";
-  if (!s.node.online) return "offline";
+  // A Double VPN route needs both of its servers.
+  if (!s.node.online || (s.entry && !s.entry.online)) return "offline";
   if (d.openvpn) return s.openvpn && sameServer(s.openvpn, d.openvpn) ? "ok" : "changed";
   if (!saved) return "unknown";
   const wg = s.wireguard;

@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import type { GoTrueClient as AuthClient } from "@supabase/auth-js";
 import type { IconName } from "./components/Icon";
 import { type AccountDevice, type Api, ApiError, type ConnectRequest } from "./lib/api";
+import { doubleVpnRefusal, routeRequest } from "./lib/doubleVpn";
 import { countryName } from "./lib/format";
 import { applySession, deviceStatus, isSetUp, type Platform, type StoredDevice } from "./lib/wallet";
 import { type DnsFilter, generateKeyPair, supportsX25519 } from "./lib/wireguard";
@@ -198,6 +199,8 @@ export function deviceError(e: unknown, country?: string | null, connection: Con
           : "No servers are available right now. Please try again in a few minutes.";
       case "key_in_use":
         return "Something went wrong creating your keys. Please try again.";
+      case "double_vpn_unavailable":
+        return doubleVpnRefusal(country);
     }
   }
   return describeError(e);
@@ -208,7 +211,8 @@ export function deviceError(e: unknown, country?: string | null, connection: Con
  * a 4xx, or no server where it asked (choosing another place makes a new one).
  */
 function refusedOutright(e: unknown): boolean {
-  return e instanceof ApiError && ((e.status >= 400 && e.status < 500) || e.code === "no_node_available");
+  return e instanceof ApiError &&
+    ((e.status >= 400 && e.status < 500) || e.code === "no_node_available" || e.code === "double_vpn_unavailable");
 }
 
 function save(device: StoredDevice): void {
@@ -228,7 +232,8 @@ function connectBody(d: StoredDevice): ConnectRequest {
     return { device_id: d.id, protocol: "openvpn", ...(held && { renew: held }), ...where };
   }
   if (!d.public_key) throw new Error("this device has no key");
-  return { device_id: d.id, protocol: "wireguard", public_key: d.public_key, ...where };
+  // Double VPN goes with every request, renewals too, so the device never drops to one server.
+  return { device_id: d.id, protocol: "wireguard", public_key: d.public_key, ...where, ...routeRequest(d) };
 }
 
 /**
@@ -238,7 +243,14 @@ function connectBody(d: StoredDevice): ConnectRequest {
 export async function addDevice(
   api: Api,
   auth: AuthClient,
-  input: { name: string; platform: Platform; country: string | null; filter: DnsFilter | null; connection: Connection },
+  input: {
+    name: string;
+    platform: Platform;
+    country: string | null;
+    filter: DnsFilter | null;
+    connection: Connection;
+    doubleVpn: boolean;
+  },
   setPlan: (p: Plan) => void,
 ): Promise<StoredDevice> {
   if (input.connection === "openvpn") return addOpenVpnDevice(api, auth, input, setPlan);
@@ -258,6 +270,7 @@ export async function addDevice(
     country: input.country,
     created_at: Date.now(),
     ...(input.filter && { filter: input.filter }),
+    ...(input.doubleVpn && { double_vpn: true as const }),
   };
   save(device);
   try {

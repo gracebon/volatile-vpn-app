@@ -41,6 +41,11 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
     text: "A modern, lightweight protocol that connects quickly and is easy on your battery.",
   },
   {
+    icon: "server",
+    title: "Double VPN",
+    text: "Send your traffic through two of our servers in different countries. The first sees your address but not the sites you visit; the second sees the sites but not your address.",
+  },
+  {
     icon: "wifi",
     title: "Blocked-network mode",
     text: "When a network blocks VPNs, connect over the port secure websites use: OpenVPN over TCP 443, still quantum-resistant.",

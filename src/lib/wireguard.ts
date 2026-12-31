@@ -73,6 +73,13 @@ export interface WireGuardSettings {
   preshared_key: string;
   address: string;
   dns: string;
+  /** Double VPN: the tunnel crosses two of our servers, so its packets must be smaller. */
+  mtu?: number;
+}
+
+/** An MTU we would ever send: a route through two servers uses 1340. */
+export function isTunnelMtu(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 1280 && v <= 1420;
 }
 
 /**
@@ -85,18 +92,19 @@ export interface WireGuardSettings {
 export function parseWireGuardSettings(raw: unknown): WireGuardSettings | null {
   if (typeof raw !== "object" || raw === null) return null;
   const wg = raw as Record<string, unknown>;
-  const { endpoint_host: host, port, server_public_key, preshared_key, address, dns } = wg;
+  const { endpoint_host: host, port, server_public_key, preshared_key, address, dns, mtu } = wg;
   if (
     typeof host !== "string" || !IPV4.test(host) ||
     typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535 ||
     typeof server_public_key !== "string" || !WG_KEY.test(server_public_key) ||
     typeof preshared_key !== "string" || !WG_KEY.test(preshared_key) ||
     typeof address !== "string" || !CIDR4.test(address) ||
-    typeof dns !== "string" || !IPV4.test(dns)
+    typeof dns !== "string" || !IPV4.test(dns) ||
+    (mtu !== undefined && mtu !== null && !isTunnelMtu(mtu))
   ) {
     return null;
   }
-  return { endpoint: `${host}:${port}`, server_public_key, preshared_key, address, dns };
+  return { endpoint: `${host}:${port}`, server_public_key, preshared_key, address, dns, ...(isTunnelMtu(mtu) && { mtu }) };
 }
 
 /** What a saved setup must still match on its server, from the account's device list. */
@@ -138,16 +146,19 @@ export function isDnsFilter(v: unknown): v is DnsFilter {
 
 /**
  * The same wg-quick file the panel's template describes, with this device's
- * private key in place, and its DNS line on the filter it chose, if any.
+ * private key in place, its DNS line on the filter it chose, if any, and the
+ * smaller MTU a Double VPN route needs.
  */
 export function renderConfig(privateKey: string, s: WireGuardSettings, filter?: DnsFilter): string {
   if (!WG_KEY.test(privateKey)) throw new Error("not a WireGuard private key");
   if (filter !== undefined && !isDnsFilter(filter)) throw new Error("not a DNS filter");
+  if (s.mtu !== undefined && !isTunnelMtu(s.mtu)) throw new Error("not a tunnel MTU");
   return [
     "[Interface]",
     `PrivateKey = ${privateKey}`,
     `Address = ${s.address}`,
     `DNS = ${filter ? DNS_FILTERS[filter] : s.dns}`,
+    ...(s.mtu ? [`MTU = ${s.mtu}`] : []),
     "",
     "[Peer]",
     `PublicKey = ${s.server_public_key}`,

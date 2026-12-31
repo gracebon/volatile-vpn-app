@@ -3009,6 +3009,13 @@ a.stat:hover {
   border-color: var(--border-strong);
 }
 
+/* A choice that can't be taken right now (Double VPN where no route ends) stays in place, dimmed. */
+.location:disabled {
+  border-color: var(--border);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .location[aria-checked="true"],
 .location[aria-pressed="true"] {
   border-color: var(--brand);
@@ -3043,7 +3050,8 @@ a.stat:hover {
 
 /* A choice's description is a sentence: it wraps instead of being cut. */
 .filter-choices .location-text small,
-.connection-choices .location-text small {
+.connection-choices .location-text small,
+.route-choices .location-text small {
   white-space: normal;
 }
 

@@ -258,6 +258,45 @@ describe("devices", () => {
     expect(w.devices[0]).not.toHaveProperty("private_key");
   });
 
+  it("keep a Double VPN device's choice and entry through a session and a backup, and flag a new entry", () => {
+    const routed = { ...settings, endpoint: "198.51.100.20:52004", mtu: 1340 };
+    const viaDE = { ...session(routed), entry: { id: "de-1", country_code: "DE", city: "Frankfurt" } };
+    const doubleDevice: StoredDevice = { ...device, double_vpn: true };
+    const set = applySession(doubleDevice, viaDE);
+    expect(set).toMatchObject({ double_vpn: true, entry_country: "DE", entry_city: "Frankfurt", wireguard: { mtu: 1340 } });
+    const wallet: Wallet = { vouchers: [], exits: [], devices: [set] };
+    expect(readBackup(backupJson(wallet))).toEqual(wallet);
+    // Another entry is another endpoint: the device needs its new setup. Same address and keys.
+    const viaFR = { ...session({ ...routed, endpoint: "198.51.100.30:52004" }), entry: { id: "fr-1", country_code: "FR", city: "Paris" } };
+    const moved = applySession(set, viaFR);
+    expect(moved).toMatchObject({ entry_country: "FR", entry_city: "Paris", config_changed: true });
+    // A malformed MTU is dropped with the settings it came in; an OpenVPN device can't be on Double VPN.
+    const w = readWallet({ vouchers: [], exits: [], devices: [
+      { ...set, wireguard: { ...routed, mtu: 9000 } },
+      { ...device, id: "6a8c0e2f-4b5d-4c73-9da4-c5e6f708192a", protocol: "openvpn", double_vpn: true, entry_country: "DE" },
+    ] });
+    expect(w.devices[0].wireguard).not.toHaveProperty("mtu");
+    expect(w.devices[1]).not.toHaveProperty("double_vpn");
+    expect(w.devices[1]).not.toHaveProperty("entry_country");
+  });
+
+  it("count a Double VPN route as offline when either of its servers is", () => {
+    const routed = { ...settings, endpoint: "198.51.100.20:52004", mtu: 1340 };
+    const set = applySession({ ...device, double_vpn: true }, { ...session(routed), entry: { id: "de-1", country_code: "DE", city: "Frankfurt" } });
+    const listed = (exit: boolean, entry: boolean): AccountDevice[] => [{
+      device_id: device.id,
+      protocol: "wireguard",
+      expires_at: "2027-01-29T00:00:00.000Z",
+      node: { id: "gb-2", country_code: "GB", city: "London", online: exit },
+      entry: { id: "de-1", country_code: "DE", city: "Frankfurt", online: entry },
+      wireguard: { endpoint: routed.endpoint, server_public_key: SERVER, address: settings.address },
+      openvpn: null,
+    }];
+    expect(deviceStatus(set, listed(true, true))).toBe("ok");
+    expect(deviceStatus(set, listed(true, false))).toBe("offline");
+    expect(deviceStatus(set, listed(false, true))).toBe("offline");
+  });
+
   it("stand with their server as the account's device list shows it", () => {
     const set = applySession(device, session());
     const listed = (over: Partial<AccountDevice> = {}): AccountDevice[] => [{
