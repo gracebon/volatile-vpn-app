@@ -21,6 +21,20 @@ function baseUrl(raw: string | undefined, name: string): string {
   return url.href.replace(/\/+$/, "");
 }
 
+/** The site's own address until it moves to a domain of its own (VITE_SITE_URL). */
+export const DEFAULT_SITE_URL = "https://volatile-vpn.pages.dev";
+
+/**
+ * The site's own address, for what other sites read from the page: the link preview and the
+ * canonical address. A build setting, so moving to a new domain changes no file. No trailing slash.
+ */
+export function readSiteUrl(env: Record<string, string | boolean | undefined>): string {
+  const raw = typeof env.VITE_SITE_URL === "string" ? env.VITE_SITE_URL.trim() : "";
+  const site = baseUrl(raw || DEFAULT_SITE_URL, "VITE_SITE_URL");
+  if (/[?#]/.test(site)) throw new Error("VITE_SITE_URL must be the site's address alone, with no ? or #");
+  return site;
+}
+
 /** Reads the build-time settings (VITE_*); throws a readable message when they are missing. */
 export function readEndpoints(env: Record<string, string | boolean | undefined>): Endpoints {
   const str = (key: string) => (typeof env[key] === "string" ? (env[key] as string).trim() : undefined) || undefined;

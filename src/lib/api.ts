@@ -7,7 +7,8 @@
 //   support_*               the support chat (guests by a key kept in this browser, or the account)
 import { type Network, type PayChoice, type PaymentOptions, parsePaymentOptions } from "./payments";
 import { type Catalog, parseCatalog } from "./pricing";
-import { parseKeyset, type Keyset, type RedeemRequest, type RenewRequest, type Transport } from "./voucher";
+import { type Keyset, parseKeyset } from "./keyset";
+import type { RedeemRequest, RenewRequest, Transport } from "./voucher";
 import { type OpenVpnServer, type OpenVpnSettings, parseOpenVpnServer, parseOpenVpnSession } from "./openvpn";
 import { parseServerSettings, parseWireGuardSettings, type ServerSettings, type WireGuardSettings } from "./wireguard";
 

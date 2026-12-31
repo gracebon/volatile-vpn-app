@@ -8,6 +8,7 @@ This policy explains what Ekweforge Technologies Limited, [registered address], 
 
 - We don't record the sites you visit, the traffic you send, or when you connect. Our VPN servers keep their state in memory only.
 - We keep only what we need to run your account and take payment, and we delete it on a schedule.
+- Once a refund is no longer possible, 14 days after you pay, your order stops being linked to your account.
 - A Dedicated IP is activated with a voucher that can't be linked to your account, so we can't tell which one is yours.
 - A plan paid with plan vouchers can't be linked to the payment, so we can't tell who paid for it.
 - We don't sell your data, show ads, or use tracking cookies.
@@ -19,7 +20,7 @@ Ekweforge Technologies Limited, [registered address], [country], decides how you
 ## What we keep, why, and for how long
 
 - **Your account.** If you sign up with an email: your email address and a hash of your password. If you sign up with an account key instead: a random account number and a hash of the rest of the key, and no email at all. In both cases, when you signed up and last signed in. We need them to let you in, and an email address to send account emails, such as confirmations and password resets. We keep them until your account is closed.
-- **Your plan and orders.** What you bought, its price and currency, when you paid, the payment reference and any refund. We need them to give you what you paid for, to refund you, and to keep accounts. Orders are financial records, so we keep them for as long as tax and accounting law in [country] requires, even after your account is closed. Closing your account unlinks them from you.
+- **Your plan and orders.** What you bought, its price and currency, when you paid, the payment reference and any refund. We need them to give you what you paid for, to refund you, and to keep accounts. An order stays linked to your account while you can still ask for a refund, which is for 14 days after you pay, and while a refund you've asked for is still open. Then we remove the link. The order stays only as an accounting record: no account, its dates kept to the day with no time, and nothing you wrote when asking for a refund. Its payment records and our staff's record of it are kept the same way. An order waiting for payment stays linked until 14 days after it's paid, and a cancelled one until 14 days after it was made. A plan runs to the end of its last day (midnight UTC), so it keeps only the day it ends, not the time you paid. On a day with few orders, that day could still point to your account: to keep a payment fully apart from it, use plan vouchers. Orders are financial records, so we keep them for as long as tax and accounting law in [country] requires, even after your account is closed. Closing your account unlinks them at once.
 - **Your devices.** For each device you set up: its public key, the server it uses and its private address on our network. A device can't connect without them. We keep them until you remove the device or your plan ends. Its private key and its name stay on your device.
 - **Support chats.** What you and our staff write, and when. We delete a chat 12 months after its last message, or when your account is closed. If you chat without an account, the chat belongs to a random key kept in your browser, not to you.
 - **The terms you accepted.** Which version, and when. We keep this with your account.
@@ -60,7 +61,7 @@ Our database is in the European Union. Some providers process data in other coun
 ## Requests from authorities
 
 - We answer only requests that are valid under the law that applies to us, check each one, and push back on any that ask for too much.
-- We can only hand over what we keep, as listed above. We have no traffic or connection logs, and we can't tell who holds a Dedicated IP.
+- We can only hand over what we keep, as listed above. We have no traffic or connection logs, we can't tell who holds a Dedicated IP, and an order paid more than 14 days ago no longer names an account, unless a refund you asked for is still open.
 - Where the law allows, we tell the customer before we disclose anything about them.
 - Our [transparency report](#/transparency) shows how many requests we receive and what we provide.
 - Requests go to [legal email].

@@ -8,7 +8,7 @@ import { choiceAmount, explainPayError, OrderDone, PayMethodPicker, PayNote, Pay
 import { KeySignIn, KeySignUp, MethodSwitch } from "../../components/AccountKey";
 import { attemptKey, clearCart, loadCart, saveCart } from "../../lib/cart";
 import { choicesFor, type PayChoice } from "../../lib/payments";
-import { dateOf, orderNumber } from "../../lib/format";
+import { orderNumber, planEnd } from "../../lib/format";
 import {
   addonFor,
   addonPeriod,
@@ -256,7 +256,7 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
                       <span className="plan-option-text">
                         <strong>Keep my current plan</strong>
                         <small>
-                          {account.data?.plan ? `Active until ${dateOf(account.data.plan.valid_until)}` : "It stays as it is"}
+                          {account.data?.plan ? `Active until ${planEnd(account.data.plan.valid_until)}` : "It stays as it is"}
                         </small>
                       </span>
                       <span className="plan-option-price">

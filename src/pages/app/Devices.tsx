@@ -23,7 +23,7 @@ import {
 import type { AccountDevice, VpnLocation } from "../../lib/api";
 import { GUIDE_TITLE } from "../../lib/deviceGuides";
 import { doubleVpnUnavailable, ROUTE_CHOICES, routeLabel } from "../../lib/doubleVpn";
-import { countryName, dateOf, download } from "../../lib/format";
+import { countryName, download, planEnd } from "../../lib/format";
 import { ovpnFileName, renderOvpn } from "../../lib/openvpn";
 import { deviceStatus, isSetUp, PLATFORMS, type Platform, type StoredDevice } from "../../lib/wallet";
 import { configFileName, type DnsFilter, renderConfig } from "../../lib/wireguard";
@@ -143,7 +143,7 @@ function ElsewhereRow({ device }: { device: AccountDevice }) {
         <strong>{place}</strong>
         <span>
           {device.protocol === "openvpn" ? "Blocked-network mode" : device.entry ? "WireGuard with Double VPN" : "WireGuard"}, until{" "}
-          {dateOf(device.expires_at)}
+          {planEnd(device.expires_at)}
           {device.node.online ? "" : ". Its server is offline"}
         </span>
         {error && <span className="row-error">{error}</span>}
@@ -261,7 +261,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
           : status === "changed"
           ? "Its server's settings changed. Get the new settings, then set the device up again."
           : ends
-          ? `Works until ${dateOf(ends)}, when your plan ends`
+          ? `Works until ${planEnd(ends)}, when your plan ends`
           : "Works until your plan ends"}
       </p>
 
@@ -823,7 +823,7 @@ function AddDeviceWizard() {
           <DeviceGuide platform={created.platform} connection={created.protocol ?? "wireguard"} titled splitOpen={false} />
           <Notice tone="info">
             {created.expires_at
-              ? `${created.name} works until your plan ends on ${dateOf(created.expires_at)}, whether or not Volatile VPN is open. Renewing your plan keeps it connected.`
+              ? `${created.name} works until your plan ends on ${planEnd(created.expires_at)}, whether or not Volatile VPN is open. Renewing your plan keeps it connected.`
               : "This device works until your plan ends, whether or not Volatile VPN is open."}
           </Notice>
           <div className="wizard-actions">

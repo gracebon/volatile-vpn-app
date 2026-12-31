@@ -18,9 +18,11 @@ describe("the service worker", () => {
     { path: "_headers", content: "/*" },
     { path: "sw.js", content: "old worker" },
     { path: "icon-192.png", content: "png" },
+    { path: "og.png", content: "link preview" },
+    { path: "robots.txt", content: "User-agent: *" },
   ];
 
-  it("keeps every file of the build, the page at its own address, and not the host's rules or itself", () => {
+  it("keeps every file of the build, the page at its own address, and not the host's rules, itself or what only other sites read", () => {
     expect(precacheList(files.map((f) => f.path))).toEqual(["./", "./assets/index-a1.js", "./icon-192.png"]);
   });
 

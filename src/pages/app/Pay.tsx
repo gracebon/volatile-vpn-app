@@ -23,8 +23,15 @@ import {
   usdtMoney,
 } from "../../lib/payments";
 import { money } from "../../lib/pricing";
-import { collectVouchers, VoucherError } from "../../lib/voucher";
-import { accessToken, describeError, keepVoucher, useApp, usePaymentOptions } from "../../services";
+import { VoucherError } from "../../lib/keyset";
+import { accessToken, describeError, FriendlyError, keepVoucher, useApp, usePaymentOptions } from "../../services";
+
+// The voucher code, with its blind-signature library, downloads only when a paid order
+// collects its vouchers, so checkout (which shares this file) doesn't carry it.
+const loadVouchers = () =>
+  import("../../lib/voucher").catch(() => {
+    throw new FriendlyError("Part of the site didn't load. Check your connection, then reload the page.");
+  });
 
 /** What the customer pays one way, in that way's own money. */
 export function choiceAmount(options: PaymentOptions, choice: PayChoice, totalCents: number): string {
@@ -201,6 +208,7 @@ function useOrderVouchers(order: BillingOrder, withIp: boolean): IpVouchers {
       if (!live) return;
       setState({ kind: "collecting" });
       const made = await collectOnce(order.id, async () => {
+        const { collectVouchers } = await loadVouchers();
         // Asked afresh: a place taken in the last few minutes means sold out, and the credit stays.
         const [now, held] = await Promise.all([api.keyset({ fresh: true }), api.account(token)]);
         if (now.countries.length === 0) return SOLD_OUT;

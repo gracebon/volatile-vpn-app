@@ -111,3 +111,16 @@ export function dateOf(iso: string): string {
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+/**
+ * The last day a plan, or a device on it, runs: "31 Jan 2027". A plan ends at
+ * midnight UTC (the server rounds every plan's end up to one), so this is the
+ * UTC day before that midnight, the same for everyone, as a Dedicated IP's day
+ * is. Read as a local day, a midnight UTC end would show the day after to
+ * anyone east of UTC, for a plan that stops in that day's first hours.
+ */
+export function planEnd(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  return new Date(ms - 1).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}

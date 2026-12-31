@@ -34,3 +34,18 @@ export function contentSecurityPolicy(origins: string[]): Plugin {
     ],
   };
 }
+
+// The page asks our servers for prices and settings as soon as its script runs. A preconnect
+// hint opens that connection while the script is still downloading, which on a phone saves a
+// round trip or two. Only the origins the policy above already allows, so no other site is
+// contacted. `crossorigin`: the app's requests carry no cookies, and the hint must match them.
+// Listed before contentSecurityPolicy() in the plugins, it lands just after the policy, ahead of
+// the scripts.
+export function preconnect(origins: string[]): Plugin {
+  return {
+    name: "vvpn-preconnect",
+    apply: "build",
+    transformIndexHtml: () =>
+      origins.map((href) => ({ tag: "link", attrs: { rel: "preconnect", href, crossorigin: true }, injectTo: "head-prepend" as const })),
+  };
+}

@@ -94,7 +94,7 @@ export function faqGroups(devices: number | null): FaqGroup[] {
         {
           id: "renew",
           q: "Does my plan renew automatically?",
-          a: "No. Every plan is paid once and simply ends when its time is up. Nothing is charged again unless you choose to buy more time, at the same price.",
+          a: "No. Every plan is paid once and simply ends when its time is up. It runs to the end of its last day (midnight UTC), so it lasts up to a day longer than the time you bought. Nothing is charged again unless you choose to buy more time, at the same price.",
         },
         {
           id: "price",
@@ -105,6 +105,11 @@ export function faqGroups(devices: number | null): FaqGroup[] {
           id: "refund",
           q: "Can I get my money back?",
           a: "Within 14 days of paying, ask from your account page and we'll refund the part you haven't used: your plan's remaining days, and any Dedicated IP credit still in your account. If our service is down for a long time because of us, we add the lost days to your plan.",
+        },
+        {
+          id: "older-orders",
+          q: "Why do older orders leave my account?",
+          a: "Once 14 days have passed since you paid, you can no longer ask for a refund, so we remove the link between the order and your account. We keep the order only as an accounting record, as the law requires: what was bought, the price, the payment reference, any refund and the day it was paid. It has no account, no time of day, and nothing you wrote when asking for a refund.\n- If you've asked for a refund, the order stays until we've sent it.\n- An order waiting for payment stays until 14 days after it's paid.\n- A cancelled order leaves 14 days after it was made.\nIf you'll need an order's number later, note it while it's here. Your plan keeps only the day it ends, not the time you paid, but on a day with few orders the day alone could still point to your account. To keep a payment fully apart from your account, pay with plan vouchers.",
         },
         {
           id: "plan-vouchers",
@@ -178,7 +183,8 @@ export type HelpTopic =
   | "accountKey"
   | "backup"
   | "paidOnce"
-  | "payment";
+  | "payment"
+  | "olderOrders";
 
 /** The tip beside a label or choice: what it is, in a sentence or two, and the FAQ answer with the rest. */
 export const HELP: Record<HelpTopic, { term: string; tip: string; faq: string }> = {
@@ -246,5 +252,10 @@ export const HELP: Record<HelpTopic, { term: string; tip: string; faq: string }>
     term: "payment methods",
     tip: "Pay by bank transfer in your local currency where we support it, or in USDT from anywhere. A bank transfer shows your name to your bank and our payment provider; USDT shows only a wallet address.",
     faq: "pay",
+  },
+  olderOrders: {
+    term: "older orders",
+    tip: "Once the 14 days for a refund are over, we remove the link between an order and your account, and keep the order only as an accounting record. An order with a refund you've asked for stays until we've sent it.",
+    faq: "older-orders",
   },
 };

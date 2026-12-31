@@ -31,8 +31,8 @@ npm run verify
 `npm run verify` downloads every file the live site serves and compares it with your build, byte for byte. If we've
 released a newer version since, check out its tag first.
 
-The build bakes in two values from `.env.production`: our server's address and its publishable key. Both are public by
-design, since they ship inside the site's JavaScript.
+The build bakes in three values from `.env.production`: our server's address, its publishable key, and the site's own
+address, which link previews read. All three are public by design, since they ship inside the site's files.
 
 ## Run the tests
 

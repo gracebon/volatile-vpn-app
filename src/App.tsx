@@ -4,14 +4,8 @@ import { Icon } from "./components/Icon";
 import { LogoMark } from "./components/Logo";
 import { SupportChat } from "./components/SupportChat";
 import { Spinner } from "./components/ui";
-import { Account } from "./pages/app/Account";
-import { Checkout } from "./pages/app/Checkout";
-import { DedicatedIp } from "./pages/app/DedicatedIp";
-import { PaymentStatus } from "./pages/app/Pay";
+import { lazyPage, PageLoader } from "./components/PageLoader";
 import { buyerOrders } from "./lib/planVouchers";
-import { BuyerPaymentStatus, PlanVouchers } from "./pages/app/PlanVouchers";
-import { AddDevice, Devices } from "./pages/app/Devices";
-import { Home } from "./pages/app/Home";
 import { Shell } from "./pages/app/Shell";
 import { AuthPage } from "./pages/Auth";
 import { Landing } from "./pages/Landing";
@@ -36,6 +30,18 @@ import {
   useTerms,
   useTermsStatus,
 } from "./services";
+
+// The dashboard's pages download the first time one is opened, so visitors to the landing
+// page, the FAQ or sign-in don't wait for them. The dashboard's frame (Shell) comes with the site.
+const Account = lazyPage(() => import("./pages/app/Account"), "Account");
+const AddDevice = lazyPage(() => import("./pages/app/Devices"), "AddDevice");
+const BuyerPaymentStatus = lazyPage(() => import("./pages/app/PlanVouchers"), "BuyerPaymentStatus");
+const Checkout = lazyPage(() => import("./pages/app/Checkout"), "Checkout");
+const DedicatedIp = lazyPage(() => import("./pages/app/DedicatedIp"), "DedicatedIp");
+const Devices = lazyPage(() => import("./pages/app/Devices"), "Devices");
+const Home = lazyPage(() => import("./pages/app/Home"), "Home");
+const PaymentStatus = lazyPage(() => import("./pages/app/Pay"), "PaymentStatus");
+const PlanVouchers = lazyPage(() => import("./pages/app/PlanVouchers"), "PlanVouchers");
 
 export function App() {
   if (!services.ok) return <ConfigError detail={services.error} />;
@@ -131,8 +137,13 @@ function Main({ api, auth, buyerAuth, mock }: Pick<AppState, "api" | "auth" | "b
   else if (path === "/forgot") page = <AuthPage key="forgot" mode="forgot" />;
   else if (path in LEGAL_PAGES) page = <LegalPage doc={LEGAL_PAGES[path]} />;
   else if (faqTopic(path) !== undefined) page = <FaqPage key={path} open={faqTopic(path) ?? null} />;
-  else if (path.startsWith("/app")) page = <Shell path={path}>{appPage(path)}</Shell>;
-  else page = <Landing />;
+  else if (path.startsWith("/app")) {
+    page = (
+      <Shell path={path}>
+        <PageLoader page={path}>{appPage(path)}</PageLoader>
+      </Shell>
+    );
+  } else page = <Landing />;
 
   return (
     <AppContext.Provider value={app}>

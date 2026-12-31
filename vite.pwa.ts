@@ -9,8 +9,11 @@ import { join, relative, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 
 export const WORKER = "sw.js";
-/** Served but never kept: the host's header rules, and the worker itself. */
-const SKIP = new Set(["_headers", WORKER]);
+/**
+ * Served but never kept: the host's header rules, the worker itself, and what only other
+ * sites read (the link preview's picture and the crawler rules), which the app never opens.
+ */
+const SKIP = new Set(["_headers", WORKER, "og.png", "robots.txt"]);
 
 const sha256 = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 

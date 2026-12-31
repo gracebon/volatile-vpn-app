@@ -65,7 +65,8 @@
   --border-strong: #d0d5dd;
   --text: #0f172a;
   --text-2: #344054;
-  --muted: #667085;
+  /* At least 4.6:1 on every light background here, the brand tint included. */
+  --muted: #616a7e;
   --brand: #2251cc;
   --brand-hover: #1c44ad;
   --brand-text: #1c44ad;
@@ -891,6 +892,13 @@ a:has(> .logo) {
 .splash-title {
   margin: 8px 0 0;
   font-size: 1.5rem;
+}
+
+/* A dashboard page while its code downloads (components/PageLoader.tsx). */
+.page-loading {
+  display: grid;
+  place-items: center;
+  min-height: min(50vh, 360px);
 }
 
 .demo-ribbon {

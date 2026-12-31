@@ -5,7 +5,7 @@ import { Icon } from "../../components/Icon";
 import { TermsCheckbox } from "../../components/Terms";
 import { Card, Notice, PageHeader, Spinner } from "../../components/ui";
 import { ApiError, type BillingOrder } from "../../lib/api";
-import { dateOf, orderNumber } from "../../lib/format";
+import { dateOf, orderNumber, planEnd } from "../../lib/format";
 import { choicesFor, type PayChoice } from "../../lib/payments";
 import {
   buyerToken,
@@ -131,7 +131,7 @@ function SpendCard({ vouchers }: { vouchers: StoredVoucher[] }) {
       setNotice({
         tone: added > 0 ? "success" : "danger",
         text: (added > 0
-          ? `Added ${added} ${added === 1 ? "month" : "months"}. Your plan runs until ${dateOf(plan!.valid_until)}.`
+          ? `Added ${added} ${added === 1 ? "month" : "months"}. Your plan runs until ${planEnd(plan!.valid_until)}.`
           : "These vouchers were already used.") +
           (spent > 0 && added > 0 ? ` ${spent} ${spent === 1 ? "voucher was" : "vouchers were"} already used, and we removed ${spent === 1 ? "it" : "them"}.` : ""),
       });

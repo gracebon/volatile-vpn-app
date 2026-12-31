@@ -1,6 +1,6 @@
 # Terms of Service
 
-Version 6. Last updated 31 December 2026.
+Version 7. Last updated 31 December 2026.
 
 These terms are the agreement between you and Ekweforge Technologies Limited, [registered address], [country] ("we", "us"), which runs Volatile VPN. By creating an account, buying anything, or activating a Dedicated IP, you agree to them and to our [Acceptable Use Policy](#/acceptable-use), which is part of them. Our [Privacy Policy](#/privacy) explains what we keep about you and why. If you don't agree, please don't use the service.
 
@@ -36,7 +36,7 @@ These terms are the agreement between you and Ekweforge Technologies Limited, [r
 
 ## Refunds
 
-- Changed your mind? Within 14 days of paying, ask from your account page and we'll refund the part of that order you haven't used: the plan's remaining days, counted pro rata, and any Dedicated IP credit still unused in your account. Days already used aren't refunded. A Dedicated IP voucher counts as used once you've taken it, because we can't see which vouchers are whose. The plan ends when we send the refund.
+- Changed your mind? Within 14 days of paying, ask from your account page and we'll refund the part of that order you haven't used: the plan's remaining days, counted pro rata, and any Dedicated IP credit still unused in your account. Days already used aren't refunded. A Dedicated IP voucher counts as used once you've taken it, because we can't see which vouchers are whose. The plan ends at the end of the day we send the refund.
 - For plan vouchers, ask from the device that bought them. We refund the months not yet collected as vouchers. A voucher counts as used once it's on your device, for the same reason.
 - If the service fails for a long time because of us, tell us and we'll add the days you lost to your plan.
 - We send a refund back the way you paid, in the currency you paid in, worked out from the amount you actually paid. A local-currency refund goes to the account that paid. A cryptocurrency refund goes to an address you give us on the same network, less the network fee.
@@ -47,6 +47,7 @@ These terms are the agreement between you and Ekweforge Technologies Limited, [r
 
 - We don't record the sites you visit, the traffic you send, or a history of your connections. Our servers keep their state in memory only.
 - We keep what we need to run your account: your email address, your orders, your plan and credits, your support chats, and which version of these terms you accepted and when. For each device you set up, we also keep its public key, its server and its private address on our network, until you remove the device or your plan ends. Device names stay in your browser.
+- Once 14 days have passed since you paid for an order, and no refund you asked for is still open, we remove the link between that order and your account. We keep the order only as an accounting record, so it no longer shows in your account and no longer names it.
 - A Dedicated IP is activated with a voucher that can't be linked to your account, so we can't tell which Dedicated IP is yours.
 - Plan vouchers can't be linked to the payment that bought them, so we can't tell who paid for a plan used that way.
 - Our hosting and payment providers process data for us, and may see your IP address when you use our website or app. Our payment provider also sees the account or wallet you pay from.

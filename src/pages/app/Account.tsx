@@ -7,7 +7,7 @@ import { AuthForm } from "../../components/AuthForm";
 import { InstallCard } from "../../components/InstallApp";
 import { Badge, Card, CopyButton, Field, Notice, PageHeader, PasswordInput, Spinner } from "../../components/ui";
 import { ApiError, type BillingOrder } from "../../lib/api";
-import { dateOf, download, orderNumber } from "../../lib/format";
+import { dateOf, download, orderNumber, planEnd } from "../../lib/format";
 import { money } from "../../lib/pricing";
 import { backupJson, mergeWallets, readBackup } from "../../lib/wallet";
 import { accountNumber, isKeyAccount, keyCredentials, keyMatches } from "../../lib/accountKey";
@@ -109,7 +109,7 @@ export function Account() {
             <dl className="facts">
               <div>
                 <dt>Active until</dt>
-                <dd>{dateOf(acct.plan.valid_until)}</dd>
+                <dd>{planEnd(acct.plan.valid_until)}</dd>
               </div>
               <div>
                 <dt>Devices</dt>
@@ -439,9 +439,14 @@ function BackupCard() {
   );
 }
 
-/** The account's orders, and the refund window on each paid one. */
+/**
+ * The account's orders, and the refund window on each paid one. 14 days after
+ * payment, once no refund is open, the server unlinks an order from the
+ * account, so it leaves this list.
+ */
 function OrdersCard() {
   const { api, auth, account, session } = useApp();
+  const olderTip = useExplained("olderOrders");
   const payOptions = usePaymentOptions(api, auth, session?.user.id ?? null);
   const payOpen = useMemo(() => (payOptions.data ? choicesFor(payOptions.data).length > 0 : false), [payOptions.data]);
   // The order whose payment choices are open.
@@ -476,7 +481,7 @@ function OrdersCard() {
       setOrders((list) => list?.map((o) => (o.id === id ? updated : o)) ?? null);
       setAsking(null);
       setReason("");
-      setNotice("We've received your request. We'll refund the unused part the way you paid, and your plan ends then.");
+      setNotice("We've received your request. We'll refund the unused part the way you paid. Your plan ends at the end of the day the refund is made.");
       account.refresh();
     } catch (err) {
       setError(describeError(err));
@@ -488,12 +493,17 @@ function OrdersCard() {
   return (
     <Card title="Orders" description="What you've bought. Within 14 days of paying, you can ask for the unused part back.">
       <p className="muted small">
+        Once 14 days have passed since you paid, an order is no longer tied to your account and leaves this list.
+        {olderTip.info}
+      </p>
+      {olderTip.panel}
+      <p className="muted small">
         To keep a payment apart from this account, <a href="#/app/vouchers">pay with plan vouchers</a>.
       </p>
       {orders === null && !error && <Spinner label="Loading your orders" />}
       {notice && <Notice tone="success">{notice}</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
-      {orders?.length === 0 && <p className="muted">No orders yet.</p>}
+      {orders?.length === 0 && <p className="muted">No recent orders.</p>}
       {orders && orders.length > 0 && (
         <ul className="orders">
           {orders.map((o) => (
@@ -546,7 +556,7 @@ function OrdersCard() {
                   </Field>
                   <p className="muted small">
                     We'll refund the part of this order you haven't used: the plan's remaining days, and any Dedicated
-                    IP credit still in your account. Your plan ends when the refund is made.
+                    IP credit still in your account. Your plan ends at the end of the day the refund is made.
                   </p>
                   <div className="actions">
                     <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
