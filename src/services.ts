@@ -332,6 +332,7 @@ export function describeError(e: unknown): string {
     if (e.code === "terms_required") return "Please accept our Terms of Service first.";
     if (e.code === "terms_changed") return "Our terms have just changed. Please reload the page to read them.";
     if (e.code === "not_paid") return "Only a paid order can be refunded.";
+    if (e.code === "refund_open") return "A refund you asked for is still in progress. You can close your account once it's settled.";
     if (e.status === 401) return "Your session has expired. Please sign in again.";
     if (e.status === 429) return "Too many attempts. Please wait a minute and try again.";
     if (e.status >= 500 || e.code === "malformed_response") {
