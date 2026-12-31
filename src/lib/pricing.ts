@@ -208,6 +208,10 @@ export function fromPerMonth(catalog: Catalog): number {
   return Math.min(...catalog.plans.map(perMonth));
 }
 
-export function money(cents: number, currency = "USD"): string {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
+/**
+ * A price for people: "$47.88". The short symbol in every language, so a price
+ * never reads "US$" (the terms say prices are in US dollars).
+ */
+export function money(cents: number, currency = "USD", locale?: string): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(cents / 100);
 }

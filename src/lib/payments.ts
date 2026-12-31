@@ -112,9 +112,14 @@ export function choicesFor(options: PaymentOptions, place = browserPlace()): Pay
 export const choiceKey = (c: PayChoice): string => (c.method === "bank" ? "bank" : `usdt:${c.network}`);
 
 /** An amount in a currency, for people: "37,069 XTS" style figures come from Intl. */
-export function localMoney(amount: string, currency: string): string {
+export function localMoney(amount: string, currency: string, locale?: string): string {
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(amount));
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+      maximumFractionDigits: 2,
+    }).format(Number(amount));
   } catch {
     return `${amount} ${currency}`;
   }

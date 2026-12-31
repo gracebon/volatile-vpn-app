@@ -13,6 +13,7 @@ with your keys, your vouchers and your data, and confirm that the live site runs
 | A Dedicated IP is activated with a voucher we can't link to your account. | `src/lib/voucher.ts` blinds each voucher in your browser before our server signs it ([RFC 9474](https://www.rfc-editor.org/rfc/rfc9474)), so the server never sees the voucher it signs. |
 | Plan vouchers keep a payment apart from the account that uses it. | `src/lib/planVouchers.ts` pays from a separate account your browser makes, and its vouchers are blinded the same way. |
 | Vouchers, Dedicated IP access, and your devices' names and private keys stay on your device. | `src/lib/wallet.ts` keeps them in your browser, and in a backup file only you download. |
+| Your browser loads only this site's own files, fonts included, and talks only to our API: no font services, analytics or trackers. | `vite.csp.ts` sets the page policy that allows nothing else; `test/display.test.ts` checks the fonts. |
 | The installed app's offline copy holds only this site's own files, and never sees your requests to anyone else. | `vite.pwa.ts` writes the service worker at build time; `test/pwa.test.ts` checks it. |
 
 ## Check that the live site runs this code
@@ -35,8 +36,8 @@ design, since they ship inside the site's JavaScript.
 
 ## Run the tests
 
-`npm test` runs the tests that don't need our servers: account keys, payment amounts, the wallet and the installable
-app's offline copy.
+`npm test` runs the tests that don't need our servers: account keys, payment amounts, the wallet, the fonts and
+prices, and the installable app's offline copy.
 
 ## What isn't here
 
