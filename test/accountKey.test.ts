@@ -31,3 +31,14 @@ describe("account keys", () => {
     expect(keyMatches("not a key", "48213907@account.invalid")).toBe(false);
   });
 });
+
+describe("the sign-up puzzle", () => {
+  it("finds a nonce whose hash starts with the zero bits asked for", async () => {
+    const { solvePuzzle } = await import("../src/lib/accountKey");
+    const challenge = "ab".repeat(32);
+    const nonce = await solvePuzzle(challenge, 10);
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${challenge}:${nonce}`)));
+    expect(hash[0]).toBe(0);
+    expect(hash[1] >> 6).toBe(0);
+  });
+});

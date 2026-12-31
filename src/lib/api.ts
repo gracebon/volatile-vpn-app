@@ -10,6 +10,7 @@ import { type Catalog, parseCatalog } from "./pricing";
 import { type Keyset, parseKeyset } from "./keyset";
 import type { RedeemRequest, RenewRequest, Transport } from "./voucher";
 import { type OpenVpnServer, type OpenVpnSettings, parseOpenVpnServer, parseOpenVpnSession } from "./openvpn";
+import { solvePuzzle } from "./accountKey";
 import { parseServerSettings, parseWireGuardSettings, type ServerSettings, type WireGuardSettings } from "./wireguard";
 
 export interface Endpoints {
@@ -667,7 +668,12 @@ export function createApi(endpoints: Endpoints, fetchImpl: typeof fetch = (input
 
     /** POST account-key: a new account with no email, and its 24-digit key, shown this once. */
     async createAccountKey(terms: object | null): Promise<string> {
-      const raw = (await call(`${endpoints.supabaseUrl}/functions/v1/account-key`, publicPost(terms ? { terms } : {})) ??
+      const url = `${endpoints.supabaseUrl}/functions/v1/account-key`;
+      // A single-use puzzle first, so nobody can flood sign-ups without an email.
+      const puzzle = (await call(url, publicPost({})) ?? {}) as Record<string, unknown>;
+      if (typeof puzzle.challenge !== "string" || typeof puzzle.bits !== "number") malformed("account key puzzle");
+      const nonce = await solvePuzzle(puzzle.challenge, puzzle.bits);
+      const raw = (await call(url, publicPost({ challenge: puzzle.challenge, nonce, ...(terms ? { terms } : {}) })) ??
         {}) as Record<string, unknown>;
       if (typeof raw.key !== "string" || !/^\d{24}$/.test(raw.key)) malformed("account key");
       return raw.key;

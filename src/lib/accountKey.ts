@@ -45,3 +45,26 @@ export function keyMatches(input: string, email: string | null | undefined): boo
   const creds = keyCredentials(input);
   return !!creds && !!email && creds.email === email.toLowerCase();
 }
+
+/**
+ * Solves the account-key function's puzzle: a nonce whose SHA-256 with the challenge
+ * starts with `bits` zero bits, as the server checks it. About a
+ * second while sign-ups are quiet; it gets dearer only in a flood.
+ */
+export async function solvePuzzle(challenge: string, bits: number): Promise<string> {
+  const encoder = new TextEncoder();
+  for (let nonce = 0; ; nonce++) {
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(`${challenge}:${nonce}`)));
+    let zeros = 0;
+    for (const b of hash) {
+      if (b === 0) {
+        zeros += 8;
+        continue;
+      }
+      zeros += Math.clz32(b) - 24;
+      break;
+    }
+    if (zeros >= bits) return String(nonce);
+  }
+}
+

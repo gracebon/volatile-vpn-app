@@ -1,6 +1,6 @@
 # Terms of Service
 
-Version 7. Last updated 31 December 2026.
+Version 8. Last updated 31 December 2026.
 
 These terms are the agreement between you and Ekweforge Technologies Limited, [registered address], [country] ("we", "us"), which runs Volatile VPN. By creating an account, buying anything, or activating a Dedicated IP, you agree to them and to our [Acceptable Use Policy](#/acceptable-use), which is part of them. Our [Privacy Policy](#/privacy) explains what we keep about you and why. If you don't agree, please don't use the service.
 
@@ -36,7 +36,7 @@ These terms are the agreement between you and Ekweforge Technologies Limited, [r
 
 ## Refunds
 
-- Changed your mind? Within 14 days of paying, ask from your account page and we'll refund the part of that order you haven't used: the plan's remaining days, counted pro rata, and any Dedicated IP credit still unused in your account. Days already used aren't refunded. A Dedicated IP voucher counts as used once you've taken it, because we can't see which vouchers are whose. The plan ends at the end of the day we send the refund.
+- Changed your mind? Within 14 days of paying, ask from your account page and we'll refund the part of that order you haven't used: what you paid for the plan, less the days you've used, each counted at the 1-month plan's price, and any Dedicated IP credit still unused in your account. A Dedicated IP voucher counts as used once you've taken it, because we can't see which vouchers are whose. The plan ends at the end of the day we send the refund.
 - For plan vouchers, ask from the device that bought them. We refund the months not yet collected as vouchers. A voucher counts as used once it's on your device, for the same reason.
 - If the service fails for a long time because of us, tell us and we'll add the days you lost to your plan.
 - We send a refund back the way you paid, in the currency you paid in, worked out from the amount you actually paid. A local-currency refund goes to the account that paid. A cryptocurrency refund goes to an address you give us on the same network, less the network fee.

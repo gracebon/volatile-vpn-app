@@ -104,7 +104,7 @@ export function faqGroups(devices: number | null): FaqGroup[] {
         {
           id: "refund",
           q: "Can I get my money back?",
-          a: "Within 14 days of paying, ask from your account page and we'll refund the part you haven't used: your plan's remaining days, and any Dedicated IP credit still in your account. If our service is down for a long time because of us, we add the lost days to your plan.",
+          a: "Within 14 days of paying, ask from your account page and we'll refund the part you haven't used: what you paid for your plan, less the days you've used at the 1-month price, and any Dedicated IP credit still in your account. If our service is down for a long time because of us, we add the lost days to your plan.",
         },
         {
           id: "older-orders",
