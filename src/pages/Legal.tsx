@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Logo } from "../components/Logo";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { AUP, CHECK, PRIVACY, TERMS, TRANSPARENCY } from "../legal";
@@ -65,7 +66,7 @@ export function SiteFooter() {
           <a href="#/check">Check it yourself</a>
           <a href="#/faq">FAQ</a>
         </nav>
-        <p>© {new Date().getFullYear()} Ekweforge Technologies Limited</p>
+        <p>© <ThisYear />Ekweforge Technologies Limited</p>
       </div>
     </footer>
   );
@@ -85,4 +86,15 @@ export function TermsLinks() {
       </a>
     </>
   );
+}
+
+/**
+ * The year, added once the page is running: the build-time copy of the landing page
+ * (vite.prerender.ts) has none, so every build of the same code is byte for byte the
+ * same, and the first render in the browser matches it so hydration keeps it.
+ */
+function ThisYear() {
+  const [year, setYear] = useState("");
+  useEffect(() => setYear(`${new Date().getFullYear()} `), []);
+  return <>{year}</>;
 }

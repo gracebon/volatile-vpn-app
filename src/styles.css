@@ -4602,3 +4602,8 @@ textarea.input {
   align-content: start;
   min-width: 0;
 }
+
+/* The landing page's build-time copy (vite.prerender.ts), hidden on other routes until the app replaces it. */
+.not-landing #root[data-prerendered] > * {
+  display: none;
+}

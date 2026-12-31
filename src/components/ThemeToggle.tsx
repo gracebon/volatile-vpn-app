@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Icon } from "./Icon";
 
 // Light by default. Choosing dark is remembered on this device, and
@@ -7,6 +7,8 @@ export type Theme = "light" | "dark";
 const KEY = "vvpn.theme";
 
 export function currentTheme(): Theme {
+  // Light while the landing page is rendered at build time (vite.prerender.ts): there is no page yet.
+  if (typeof document === "undefined") return "light";
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
@@ -27,13 +29,14 @@ export function applyTheme(theme: Theme): void {
 
 /** The current theme, kept in step with every other switch on the page. */
 export function useTheme(): Theme {
-  const [theme, setTheme] = useState<Theme>(currentTheme);
-  useEffect(() => {
-    const sync = () => setTheme(currentTheme());
-    window.addEventListener("vvpn-theme", sync);
-    return () => window.removeEventListener("vvpn-theme", sync);
-  }, []);
-  return theme;
+  // "light" while the landing page's build-time copy hydrates (main.tsx), as the build
+  // drew it; React then switches to the real theme, so a dark visitor gets dark logos.
+  return useSyncExternalStore(watchTheme, currentTheme, () => "light");
+}
+
+function watchTheme(onChange: () => void): () => void {
+  window.addEventListener("vvpn-theme", onChange);
+  return () => window.removeEventListener("vvpn-theme", onChange);
 }
 
 export function ThemeToggle() {

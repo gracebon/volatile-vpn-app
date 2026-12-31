@@ -10,3 +10,6 @@ try {
 } catch (e) {
   // Storage is blocked: stay light.
 }
+// The landing page's build-time copy is in index.html for every route: on any
+// other route it stays hidden until the app replaces it (styles.css).
+if (location.hash && !/^#\/?$/.test(location.hash)) document.documentElement.classList.add("not-landing");

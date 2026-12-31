@@ -128,7 +128,9 @@ function Main({ api, auth, buyerAuth, mock }: Pick<AppState, "api" | "auth" | "b
   }, [session, path]);
 
   let page: ReactNode;
-  if (!ready || target) page = <Splash />;
+  // The landing page needs no sign-in to draw (a signed-in visitor only sees other buttons),
+  // so it doesn't wait for one: it's the first paint, and the build-time copy hydrates in place.
+  if ((!ready && path !== "/") || target) page = <Splash />;
   // Keyed by route, so each one starts fresh: otherwise React reuses the page, and a
   // "check your email" screen or an error would follow the visitor to the next route.
   else if (path === "/reset") page = <AuthPage key="reset" mode="reset" />;

@@ -66,6 +66,7 @@ export function applyUpdate(): void {
 
 /** Whether this page is the installed app, not a browser tab. */
 export function isInstalled(): boolean {
+  if (typeof window === "undefined") return false; // rendered at build time
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true

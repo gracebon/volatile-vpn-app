@@ -65,18 +65,23 @@ export const wallet = createWalletStore(localStorageOrNull());
 export function keepVoucher(voucher: Voucher): void {
   wallet.update((w) => ({ ...w, vouchers: [...w.vouchers, { ...voucher, id: newId(), obtained_at: Date.now() }] }));
 }
-window.addEventListener("storage", (e) => {
-  if (e.key === wallet.storageKey) wallet.reload();
-});
+// No window while the landing page is rendered at build time (vite.prerender.ts).
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === wallet.storageKey) wallet.reload();
+  });
+}
 
 export function useWallet(): Wallet {
-  return useSyncExternalStore(wallet.subscribe, wallet.get);
+  return useSyncExternalStore(wallet.subscribe, wallet.get, wallet.get);
 }
 
 // ------------------------------------------------------------------ routing ---
 
 /** "#/app/devices" -> "/app/devices". Auth callbacks (#access_token=...) read as "/". */
 function currentPath(): string {
+  // The landing page, while it's rendered at build time (vite.prerender.ts).
+  if (typeof window === "undefined") return "/";
   const hash = window.location.hash.replace(/^#/, "");
   return hash.startsWith("/") ? hash.replace(/\/+$/, "") || "/" : "/";
 }
@@ -230,7 +235,10 @@ export function usePrices(api: Api): Loaded<Catalog> {
     return catalog;
   }, [api]);
   const loaded = useLoad(load);
-  const [cached] = useState(cachedPrices);
+  // Read after the first render: that render must match the landing page's build-time copy
+  // (prices loading) for the browser to keep it (main.tsx hydrates); the saved list shows a moment later.
+  const [cached, setCached] = useState<Catalog | null>(null);
+  useEffect(() => setCached(cachedPrices()), []);
   return loaded.data || !cached ? loaded : { ...loaded, data: cached };
 }
 

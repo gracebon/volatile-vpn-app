@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import { readSiteUrl } from "./src/lib/config.ts";
 import { contentSecurityPolicy, originsFor, preconnect } from "./vite.csp.ts";
+import { prerender } from "./vite.prerender";
 import { serviceWorker } from "./vite.pwa.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -21,7 +22,7 @@ export default defineConfig(({ command, mode }) => {
     // The site's address (VITE_SITE_URL, or the default): index.html's link preview
     // and canonical address read it as %VITE_SITE_URL%.
     define: { "import.meta.env.VITE_SITE_URL": JSON.stringify(readSiteUrl(env)) },
-    plugins: [preconnect(origins), contentSecurityPolicy(origins), serviceWorker()],
+    plugins: [preconnect(origins), contentSecurityPolicy(origins), prerender(), serviceWorker()],
     build: { target: "es2022" },
     server: { host: "127.0.0.1", port: 5173 },
     preview: { host: "127.0.0.1", port: 4173 },
