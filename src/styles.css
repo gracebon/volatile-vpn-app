@@ -2683,6 +2683,196 @@ a.stat:hover {
   font-weight: 700;
 }
 
+/* Kill switch and split tunnelling: the device's own settings, step by step,
+   on the ready screen and behind a link on each device card. */
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: clamp(14px, 2.5vw, 20px);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.guide-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.guide-intro {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Where a setup doesn't say which device it's on (a Dedicated IP), the customer picks it. */
+.guide-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.guide-pick-label {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.guide-pick-select {
+  width: auto;
+  min-width: min(100%, 220px);
+  max-width: 100%;
+}
+
+.guide-part,
+.guide-fold-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.guide-part,
+.guide-fold {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.guide-part-title {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.guide-part-title .icon {
+  flex-shrink: 0;
+  color: var(--brand-text);
+}
+
+.guide-lead {
+  color: var(--text-2);
+}
+
+/* Lines stay readable on a wide card. */
+.guide-intro,
+.guide-lead,
+.guide-steps,
+.guide-note,
+.guide-warning,
+.guide-list {
+  max-width: 75ch;
+}
+
+.guide-steps {
+  align-content: start;
+}
+
+.guide-note,
+.guide-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.guide-note .icon,
+.guide-warning .icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.guide-warning {
+  color: var(--text-2);
+}
+
+.guide-warning .icon {
+  color: var(--warning);
+}
+
+.guide-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: -10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+
+.guide-fold[open] .guide-chevron {
+  transform: rotate(180deg);
+}
+
+.guide-fold-body {
+  margin-top: 4px;
+}
+
+.guide-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.guide-list > div {
+  min-width: 0;
+}
+
+.guide-list dt {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.guide-list dd {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+
+.guide-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.guide-code pre {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+.guide-code pre:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 /* -------------------------------------------------------------- wizard -- */
 
 .stepper {

@@ -51,10 +51,16 @@ export interface StoredExit {
   filter_changed?: boolean;
   /** Its settings were shown as a QR code or downloaded, so a change means setting it up again. */
   delivered?: boolean;
+  /** The device it's on, as chosen for its kill switch and split tunnelling steps. */
+  platform?: Platform;
 }
 
 export const PLATFORMS = ["iphone", "android", "mac", "windows", "linux"] as const;
 export type Platform = (typeof PLATFORMS)[number];
+
+export function isPlatform(v: unknown): v is Platform {
+  return typeof v === "string" && (PLATFORMS as readonly string[]).includes(v);
+}
 
 /**
  * A device on the shared VPN. A WireGuard device's private key exists only
@@ -169,6 +175,7 @@ function readExit(e: unknown): StoredExit | null {
     ...(isDnsFilter(e.filter) && { filter: e.filter }),
     ...(e.filter_changed === true && { filter_changed: true }),
     ...(e.delivered === true && { delivered: true }),
+    ...(isPlatform(e.platform) && { platform: e.platform }),
   };
 }
 

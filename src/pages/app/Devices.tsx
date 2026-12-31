@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { DeviceGuide } from "../../components/DeviceGuide";
 import { Icon } from "../../components/Icon";
 import { Blocking } from "../../components/Blocking";
 import { QrCode } from "../../components/QrCode";
@@ -21,6 +22,7 @@ import {
   SHIELD_LIMITS,
 } from "../../devices";
 import type { AccountDevice, VpnLocation } from "../../lib/api";
+import { GUIDE_TITLE } from "../../lib/deviceGuides";
 import { countryName, dateOf, download } from "../../lib/format";
 import { ovpnFileName, renderOvpn } from "../../lib/openvpn";
 import { deviceStatus, isSetUp, PLATFORMS, type Platform, type StoredDevice } from "../../lib/wallet";
@@ -159,7 +161,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
   const known = deviceStatus(device, listed);
   const status = known !== "unknown" || !isSetUp(device) ? known : isActive(device) ? "ok" : "ended";
   const ends = listed?.find((x) => x.device_id === device.id)?.expires_at ?? device.expires_at;
-  const [panel, setPanel] = useState<"none" | "setup">("none");
+  const [panel, setPanel] = useState<"none" | "setup" | "guide">("none");
   const [busy, setBusy] = useState<null | "renew" | "remove">(null);
   const [error, setError] = useState<string | null>(null);
   // Set when the customer changes the filter here, to say what the new setup does.
@@ -268,6 +270,20 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
       </p>
 
       {config && (
+        <p className="device-meta">
+          <Icon name="lock" size={16} />
+          <button
+            type="button"
+            className="link-btn"
+            aria-expanded={panel === "guide"}
+            onClick={() => setPanel(panel === "guide" ? "none" : "guide")}
+          >
+            {GUIDE_TITLE}
+          </button>
+        </p>
+      )}
+
+      {config && (
         <Blocking
           filter={device.filter}
           pending={!!device.config_changed}
@@ -321,6 +337,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
       {panel === "setup" && file && (
         <SetupPanel platform={device.platform} config={file.config} fileName={file.fileName} openvpn={file.openvpn} place={device.node_country} />
       )}
+      {panel === "guide" && config && <DeviceGuide platform={device.platform} connection={device.protocol ?? "wireguard"} />}
       {error && <Notice tone="danger">{error}</Notice>}
     </article>
   );
@@ -692,6 +709,7 @@ function AddDeviceWizard() {
               place={created.node_country}
             />
           )}
+          <DeviceGuide platform={created.platform} connection={created.protocol ?? "wireguard"} titled splitOpen={false} />
           <Notice tone="info">
             {created.expires_at
               ? `${created.name} works until your plan ends on ${dateOf(created.expires_at)}, whether or not Volatile VPN is open. Renewing your plan keeps it connected.`

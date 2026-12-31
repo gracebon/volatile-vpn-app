@@ -4,6 +4,7 @@ import { OPEN_CHAT } from "../components/SupportChat";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { byName, countryName, flag } from "../lib/format";
 import { loadCart, saveCart } from "../lib/cart";
+import { GUIDE_FEATURE, KILL_SWITCH_FAQ, SPLIT_TUNNEL_FAQ } from "../lib/deviceGuides";
 import { addingAddon, addonPeriod, type Catalog, defaultPlan, forTerm, money, perMonth, savingPercent } from "../lib/pricing";
 import { useApp } from "../services";
 import { SiteFooter } from "./Legal";
@@ -44,6 +45,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
     title: "Blocked-network mode",
     text: "When a network blocks VPNs, connect over the port secure websites use: OpenVPN over TCP 443, still quantum-resistant.",
   },
+  { icon: "lock", ...GUIDE_FEATURE },
   {
     icon: "globe",
     title: "Choose your location",
@@ -117,10 +119,8 @@ const faq = (devices: number | null) => [
     q: "Does it work on networks that block VPNs?",
     a: "Usually, yes. When you add a device, choose blocked-network mode. It connects with OpenVPN over TCP port 443, the port secure websites use, so a network that only lets web traffic through lets it through too. A network that inspects traffic closely can still spot it and block it. It's slower than WireGuard, so use it where you need it. It's quantum-resistant too.",
   },
-  {
-    q: "Is there a kill switch?",
-    a: "The WireGuard app and your device cover it. On Windows, tick Block untunneled traffic when you edit the tunnel. On Android, turn on Always-on VPN and Block connections without VPN in your VPN settings. On iPhone, iPad and Mac, turn on On-Demand, so it reconnects by itself whenever you're online.",
-  },
+  KILL_SWITCH_FAQ,
+  SPLIT_TUNNEL_FAQ,
   {
     q: "How can I pay?",
     a: "Prices are in US dollars. Where we support your local currency, you can pay in it. Everywhere else, you pay in USDT on the TRON (TRC-20) or BNB Smart Chain (BEP-20) network. Checkout shows which you can use.",

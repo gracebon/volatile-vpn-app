@@ -133,6 +133,22 @@ describe("backups", () => {
     expect(readBackup(backupJson(w))).toEqual(w);
   });
 
+  it("keep the device a Dedicated IP is on, through a status update and a backup, and drop one this app doesn't know", () => {
+    const w = readWallet({
+      vouchers: [],
+      exits: [
+        { ...exit, platform: "android" },
+        { ...exit, id: "e2", claim: "D".repeat(43), platform: "toaster" },
+      ],
+      devices: [],
+    });
+    expect(w.exits[0].platform).toBe("android");
+    expect(w.exits[1]).not.toHaveProperty("platform");
+    expect(readBackup(backupJson(w))).toEqual(w);
+    const view: ExitView = { status: "provisioning", country_code: "GB", transport: "wireguard", valid_until: "2026-12-06", wireguard: null };
+    expect(applyStatus(w.exits[0], view, 10).platform).toBe("android");
+  });
+
   it("merge without duplicates or replacements", () => {
     const current: Wallet = { vouchers: [voucher], exits: [exit], devices: [device] };
     const other = { ...device, id: "1c7d2b6f-2a7f-4d2c-8c2f-6d3a1c4e5f60", name: "My Mac", platform: "mac" as const };

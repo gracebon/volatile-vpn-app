@@ -1,10 +1,12 @@
 import { isDedicatedIpVoucher } from "../../lib/planVouchers";
 import { useCallback, useEffect, useState } from "react";
 import { Blocking } from "../../components/Blocking";
+import { DeviceGuide } from "../../components/DeviceGuide";
 import { Icon } from "../../components/Icon";
 import { QrCode } from "../../components/QrCode";
 import { Badge, Card, Flag, Notice, PageHeader, Place, Spinner } from "../../components/ui";
 import { type Api, ApiError, type ExitStatus, type ExitView } from "../../lib/api";
+import { GUIDE_TITLE, guessPlatform } from "../../lib/deviceGuides";
 import { ago, byName, countryName, dateTime, day, download, productName } from "../../lib/format";
 import {
   blindVoucher,
@@ -19,7 +21,7 @@ import {
   VoucherError,
 } from "../../lib/voucher";
 import { DEFAULT_FILTER, filterName } from "../../devices";
-import { applyStatus, newId, type StoredExit, type StoredVoucher } from "../../lib/wallet";
+import { applyStatus, newId, type Platform, type StoredExit, type StoredVoucher } from "../../lib/wallet";
 import { configFileName, type DnsFilter, generateKeyPair, renderConfig, supportsX25519 } from "../../lib/wireguard";
 import { accessToken, describeError, FriendlyError, keepVoucher, useApp, useWallet, wallet } from "../../services";
 import { TermsCheckbox } from "../../components/Terms";
@@ -563,7 +565,11 @@ function useExitStatus(api: Api, claim: string) {
 function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
   const { api } = useApp();
   const { checking, error, check } = useExitStatus(api, exit.claim);
-  const [setup, setSetup] = useState<"none" | "qr">("none");
+  const [setup, setSetup] = useState<"none" | "qr" | "guide">("none");
+  // A Dedicated IP can go on any device: its steps are for the one chosen for
+  // it, kept with it (and in backups), or until then the device this browser is on.
+  const [guessed] = useState(() => guessPlatform(navigator.userAgent, navigator.maxTouchPoints));
+  const platform = exit.platform ?? guessed;
   const config = exit.status === "ready" && exit.wireguard ? renderConfig(exit.private_key, exit.wireguard, exit.filter) : null;
   const fileName = configFileName(exit.country, n);
   const rebuilt = exit.status === "provisioning" && !!exit.wireguard;
@@ -578,6 +584,7 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
   // Only the customer knows when the device has its new setup, so the
   // reminder stays until they say so: opening or downloading isn't enough.
   const setUpAgain = () => change(({ config_changed: _c, filter_changed: _f, ...e }) => ({ ...e, delivered: true }));
+  const choosePlatform = (p: Platform) => change((e) => ({ ...e, platform: p }));
   const setFilter = (filter: DnsFilter | null) =>
     (exit.filter ?? null) !== filter && change(({ filter: _old, ...e }) => ({
       ...e,
@@ -660,6 +667,20 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
       )}
 
       {config && (
+        <p className="device-meta">
+          <Icon name="lock" size={16} />
+          <button
+            type="button"
+            className="link-btn"
+            aria-expanded={setup === "guide"}
+            onClick={() => setSetup(setup === "guide" ? "none" : "guide")}
+          >
+            {GUIDE_TITLE}
+          </button>
+        </p>
+      )}
+
+      {config && (
         <Blocking
           filter={exit.filter}
           pending={!!exit.filter_changed}
@@ -706,6 +727,8 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
           </ol>
         </div>
       )}
+
+      {setup === "guide" && config && <DeviceGuide platform={platform} connection="wireguard" onPlatform={choosePlatform} />}
 
       {renewable && <RenewPanel exit={exit} />}
 
