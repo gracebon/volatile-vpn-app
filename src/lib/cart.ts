@@ -5,15 +5,17 @@ import type { Order } from "./pricing";
 
 const KEY = "vvpn.cart";
 /** No plan chosen yet: checkout shows the price list's default. */
-export const DEFAULT_ORDER: Order = { plan: "", dedicatedIp: false };
+export const DEFAULT_ORDER: Order = { plan: "", addons: [] };
+const ID = /^[a-z0-9_]{1,40}$/;
 
 export function readCart(raw: string | null): Order {
   try {
     const value = raw ? JSON.parse(raw) : null;
     if (typeof value !== "object" || value === null) return DEFAULT_ORDER;
+    const addons: unknown[] = Array.isArray(value.addons) ? value.addons : [];
     return {
-      plan: typeof value.plan === "string" && /^[a-z0-9_]{1,40}$/.test(value.plan) ? value.plan : DEFAULT_ORDER.plan,
-      dedicatedIp: value.dedicatedIp === true,
+      plan: typeof value.plan === "string" && ID.test(value.plan) ? value.plan : DEFAULT_ORDER.plan,
+      addons: [...new Set(addons.filter((a): a is string => typeof a === "string" && ID.test(a)))].slice(0, 4),
     };
   } catch {
     return DEFAULT_ORDER;

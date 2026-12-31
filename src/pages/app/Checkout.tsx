@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { authMessage, returnUrl } from "../../components/AuthForm";
 import { Icon } from "../../components/Icon";
-import { Badge, Field, Notice, PageHeader, PasswordInput, Spinner } from "../../components/ui";
+import { Badge, Card, Field, Notice, PageHeader, PasswordInput, Spinner } from "../../components/ui";
 import { ApiError, type BillingOrder } from "../../lib/api";
 import { choiceAmount, explainPayError, OrderDone, PayMethodPicker, PayNote, PayPanel } from "./Pay";
 import { KeySignIn, KeySignUp, MethodSwitch } from "../../components/AccountKey";
@@ -15,26 +15,30 @@ import {
   money,
   NO_PLAN,
   type Order,
+  orderAddons,
   orderItems,
   perMonth,
-  type Product,
   planById,
   quote,
   savingPercent,
+  withAddon,
 } from "../../lib/pricing";
 import { accessToken, describeError, type Loaded, navigate, rememberReturn, useApp, usePaymentOptions } from "../../services";
+import { IncludedList } from "../Landing";
 import { TermsLinks } from "../Legal";
 import { TermsCheckbox, useSignUpTerms } from "../../components/Terms";
 
 type Step = "choose" | "review" | "placed" | "done";
 
 /**
- * Plan, optional Dedicated IP, review, order. Prices come from Supabase and
- * no account is needed to look, choose or see the total: a guest creates one
- * (or signs in) in the review step, and the same button then orders. Anyone
- * who skipped the add-on is offered it once more at review, where ticking it
- * updates the total at once. Checkout sends product ids and the total shown;
- * the server sets the amount, and refuses the order if the prices changed.
+ * Plan, optional add-ons, review, order. Prices come from Supabase and no
+ * account is needed to look, choose or see the total: a guest creates one (or
+ * signs in) in the review step, and the same button then orders. What every
+ * plan includes is listed apart from the add-ons, the only things that cost
+ * extra, and every add-on on sale is offered. Anyone who skipped them is offered
+ * them once more at review, where ticking one updates the total at once.
+ * Checkout sends product ids and the total shown; the server sets the amount,
+ * and refuses the order if the prices changed.
  */
 export function Checkout({ withDedicatedIp = false }: { withDedicatedIp?: boolean }) {
   const { prices } = useApp();
@@ -47,10 +51,14 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
   // A customer whose plan is running may keep it and buy add-ons only.
   const hasPlan = planState === "active";
   const [step, setStep] = useState<Step>("choose");
-  const [order, setOrder] = useState<Order>(() =>
-    withDedicatedIp ? { plan: hasPlan ? NO_PLAN : loadCart().plan, dedicatedIp: true } : loadCart()
-  );
-  // Whether the add-on was left out at the first step: only then is it offered again.
+  const [order, setOrder] = useState<Order>(() => {
+    const cart = loadCart();
+    if (!withDedicatedIp) return cart;
+    // From the Dedicated IP pages: the add-on ticked, and a running plan kept.
+    const suggested = addonFor(catalog, hasPlan ? null : planById(catalog, cart.plan));
+    return { plan: hasPlan ? NO_PLAN : cart.plan, addons: suggested ? [suggested.id] : [] };
+  });
+  // Whether the add-ons were left out at the first step: only then are they offered again.
   const [skippedAddOn, setSkippedAddOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,8 +75,8 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
   const [confirmSent, setConfirmSent] = useState(false);
   const keep = order.plan === NO_PLAN && hasPlan;
   const plan = keep ? null : planById(catalog, order.plan);
-  const basket: Order = { plan: plan?.id ?? NO_PLAN, dedicatedIp: order.dedicatedIp };
-  const addon = addonFor(catalog, plan);
+  // Only add-ons still on sale: one a saved basket names may since have gone.
+  const basket: Order = { plan: plan?.id ?? NO_PLAN, addons: orderAddons(catalog, order).map((a) => a.id) };
   const q = quote(catalog, basket);
   const guest = !session;
   const cur = catalog.currency;
@@ -83,11 +91,11 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
 
   useEffect(() => {
     saveCart(basket);
-  }, [basket.plan, basket.dedicatedIp]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [basket.plan, basket.addons.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function review() {
     if (empty) return;
-    setSkippedAddOn(!order.dedicatedIp && !!addon && !keep);
+    setSkippedAddOn(basket.addons.length === 0 && catalog.addons.length > 0 && !keep);
     setStep("review");
     window.scrollTo({ top: 0 });
   }
@@ -146,8 +154,9 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
       setStep(result.order.status === "paid" ? "done" : "placed");
       window.scrollTo({ top: 0 });
     } catch (err) {
-      // New prices: show them, and let the customer look before ordering again.
-      if (err instanceof ApiError && err.code === "price_changed") prices.refresh();
+      // New prices, or something no longer for sale: reload the list, which drops what's gone from the basket,
+      // and let the customer look before ordering again.
+      if (err instanceof ApiError && (err.code === "price_changed" || err.code === "unknown_item")) prices.refresh();
       setError(describeError(err));
     } finally {
       if (!leaving) setBusy(false);
@@ -212,7 +221,7 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
         description={step !== "choose"
           ? "Check everything before you order."
           : hasPlan
-          ? "Add more time to your plan, or keep it and add a Dedicated IP."
+          ? "Add more time to your plan, or keep it and buy an add-on."
           : "Every plan has every feature and every location. Longer plans cost less per month."}
       />
 
@@ -229,7 +238,11 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
                       role="radio"
                       aria-checked={keep}
                       className="plan-option"
-                      onClick={() => setOrder({ plan: NO_PLAN, dedicatedIp: true })}
+                      onClick={() => {
+                        // Keeping the plan buys add-ons only: one is ticked if none is yet.
+                        const suggested = addonFor(catalog, null);
+                        setOrder({ plan: NO_PLAN, addons: basket.addons.length || !suggested ? basket.addons : [suggested.id] });
+                      }}
                     >
                       <span className="plan-option-radio" aria-hidden="true" />
                       <span className="plan-option-text">
@@ -273,30 +286,20 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
                 </div>
               </section>
 
-              {plan && <Included plan={plan} />}
+              <Included catalog={catalog} />
 
-              {addon && (
-                <AddOnCard
-                  addon={addon}
-                  currency={cur}
-                  checked={order.dedicatedIp}
-                  onChange={(dedicatedIp) => setOrder({ ...order, dedicatedIp })}
-                  title="Add a Dedicated IP"
-                  text="Your own server and an IP address nobody else uses. Handy for banking apps, work tools and websites that block shared VPN addresses."
-                />
-              )}
+              <AddOns catalog={catalog} order={order} onChange={setOrder} />
             </>
           ) : (
             <>
-              {skippedAddOn && addon && (
-                <AddOnCard
+              {skippedAddOn && (
+                <AddOns
                   highlight
-                  addon={addon}
-                  currency={cur}
-                  checked={order.dedicatedIp}
-                  onChange={(dedicatedIp) => setOrder({ ...order, dedicatedIp })}
-                  title="Want your own IP address too?"
-                  text="Add a Dedicated IP to this order. You can activate it whenever you like, and it's yours alone."
+                  catalog={catalog}
+                  order={order}
+                  onChange={setOrder}
+                  title="Want an add-on too?"
+                  text="Add one to this order now, and the total updates at once. Each is paid once and never renews on its own."
                 />
               )}
 
@@ -438,7 +441,7 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
               <AnimatedTotal value={q.total} currency={cur} />
             </div>
             {error && <Notice tone="danger">{error}</Notice>}
-            {empty && <p className="muted small">Tick the Dedicated IP, or choose a plan, to continue.</p>}
+            {empty && <p className="muted small">Tick an add-on, or choose a plan, to continue.</p>}
             {step === "choose" ? (
               <button type="button" className="btn btn-primary btn-block btn-lg" disabled={empty} onClick={review}>
                 Continue
@@ -486,83 +489,84 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
   );
 }
 
-/** What the chosen plan gives, from the price list, plus its device limit and the guarantee. */
-function Included({ plan }: { plan: Product }) {
+/** What every plan includes: the landing page's list, so the two never disagree. */
+function Included({ catalog }: { catalog: Catalog }) {
   return (
-    <section className="card">
-      <h2 className="card-title">What you get</h2>
-      <ul className="check-list">
-        <li>
-          <Icon name="check" size={18} /> Up to {plan.maxDevices} devices
-        </li>
-        {plan.features.map((f) => (
-          <li key={f}>
-            <Icon name="check" size={18} /> {f}
-          </li>
-        ))}
-        <li>
-          <Icon name="check" size={18} /> Paid once: it never renews on its own
-        </li>
-        <li>
-          <Icon name="check" size={18} /> Unused days refundable for 14 days
-        </li>
-      </ul>
-    </section>
+    <Card title="Included in every plan" description="Whichever plan you choose. Only add-ons cost extra.">
+      <IncludedList catalog={catalog} />
+      <p className="included-note">
+        <Icon name="shieldCheck" size={16} /> Paid once: it never renews on its own.
+      </p>
+    </Card>
   );
 }
 
-function AddOnCard({
-  addon,
-  currency,
-  checked,
+/**
+ * Every add-on on sale, each with its own tick, set apart from the plans:
+ * they're the only things that cost extra. A new Dedicated IP in the price
+ * list shows here as it is (see Catalog.addons for other kinds).
+ */
+function AddOns({
+  catalog,
+  order,
   onChange,
-  title,
-  text,
+  title = "Add-ons",
+  text = "Optional extras on top of a plan. Each is paid once and never renews on its own.",
   highlight = false,
 }: {
-  addon: Product;
-  currency: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  title: string;
-  text: string;
+  catalog: Catalog;
+  order: Order;
+  onChange: (order: Order) => void;
+  title?: string;
+  text?: string;
   highlight?: boolean;
 }) {
   const { keys } = useApp();
-  // Every place taken: it can still be bought, and waits in the account as a credit, refundable.
+  if (catalog.addons.length === 0) return null;
+  // Every place taken: an add-on can still be bought, and waits in the account as a credit, refundable.
+  // Every add-on so far is a Dedicated IP, which is what this notice is about.
   const soldOut = !!keys.data && keys.data.countries.length === 0;
   return (
-    <section className={highlight ? "card addon-offer addon-offer-highlight" : "card addon-offer"}>
-      <label className="addon-check">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span className="addon-check-text">
-          <span className="addon-check-head">
-            <strong>{title}</strong>
-            <Badge tone="brand">Optional</Badge>
-          </span>
-          <span className="muted">{text}</span>
-          {addon.features.length > 0 && (
-            <ul className="check-list check-list-compact">
-              {addon.features.map((f) => (
-                <li key={f}>
-                  <Icon name="check" size={16} /> {f}
-                </li>
-              ))}
-            </ul>
-          )}
-        </span>
-        <span className="addon-check-price">
-          <strong>+{money(addon.amount, currency)}</strong>
-          <small>{addonPeriod(addon)}</small>
-        </span>
-      </label>
-      {soldOut && (
-        <Notice tone="warning" title="Every dedicated IP is taken right now">
-          You can still add one. It waits in your account as a credit until a place frees up, and its 30 days start
-          only when you activate it. Unused credits can be refunded within 14 days of paying.
-        </Notice>
-      )}
-    </section>
+    <Card title={title} description={text} className={highlight ? "addons-card addon-offer-highlight" : "addons-card"}>
+      <ul className="addon-options">
+        {catalog.addons.map((addon) => (
+          <li key={addon.id} className="addon-option">
+            <label className="addon-check">
+              <input
+                type="checkbox"
+                checked={order.addons.includes(addon.id)}
+                onChange={(e) => onChange(withAddon(order, addon.id, e.target.checked))}
+              />
+              <span className="addon-check-text">
+                <span className="addon-check-head">
+                  <strong>{addon.name}</strong>
+                  <Badge tone="brand">Add-on</Badge>
+                </span>
+                {addon.features.length > 0 && (
+                  <ul className="check-list check-list-compact">
+                    {addon.features.map((f) => (
+                      <li key={f}>
+                        <Icon name="check" size={16} /> {f}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </span>
+              <span className="addon-check-price">
+                <strong>+{money(addon.amount, catalog.currency)}</strong>
+                <small>{addonPeriod(addon)}</small>
+              </span>
+            </label>
+            {soldOut && (
+              <Notice tone="warning" title="Every dedicated IP is taken right now">
+                You can still add one. It waits in your account as a credit until a place frees up, and its 30 days
+                start only when you activate it. Unused credits can be refunded within 14 days of paying.
+              </Notice>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

@@ -3,8 +3,8 @@ import { Logo } from "../components/Logo";
 import { OPEN_CHAT } from "../components/SupportChat";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { byName, countryName, flag } from "../lib/format";
-import { saveCart } from "../lib/cart";
-import { addonFor, addonPeriod, defaultPlan, forTerm, money, perMonth, savingPercent } from "../lib/pricing";
+import { loadCart, saveCart } from "../lib/cart";
+import { addingAddon, addonPeriod, type Catalog, defaultPlan, forTerm, money, perMonth, savingPercent } from "../lib/pricing";
 import { useApp } from "../services";
 import { SiteFooter } from "./Legal";
 
@@ -132,7 +132,6 @@ export function Landing() {
   const { session, keys, prices } = useApp();
   const catalog = prices.data;
   const devices = catalog ? Math.max(...catalog.plans.map((p) => p.maxDevices ?? 0)) : null;
-  const addon = catalog ? addonFor(catalog, null) : null;
   const signedIn = !!session;
   // No account needed to start: the plan comes first, the account at checkout.
   const start = signedIn ? "#/app" : "#/app/checkout";
@@ -315,7 +314,7 @@ export function Landing() {
         </section>
 
         <section className="section section-tint" id="pricing">
-          <div className="container">
+          <div className="container pricing">
             <div className="section-head">
               <h2 className="section-title">Simple pricing</h2>
               <p className="section-lead">
@@ -325,74 +324,60 @@ export function Landing() {
             </div>
             {catalog ? (
               <>
-                <div className="plans" data-count={Math.min(catalog.plans.length, 4)}>
-                  {catalog.plans.map((p) => {
-                    const saving = savingPercent(catalog, p);
-                    const featured = p.id === defaultPlan(catalog).id;
-                    return (
-                      <article key={p.id} className={featured ? "plan plan-featured" : "plan"}>
-                        <div className="plan-head">
-                          <h3 className="plan-name">{p.name}</h3>
-                          {saving > 0 && <span className="badge badge-success">Save {saving}%</span>}
-                        </div>
-                        <div>
-                          <p className="plan-price">
-                            {money(perMonth(p), catalog.currency)} <span>per month</span>
-                          </p>
-                          <p className="plan-paid">
-                            {money(p.amount, catalog.currency)} paid once {forTerm(p.months)}
-                          </p>
-                        </div>
-                        <ul className="check-list">
-                          <li>
-                            <Icon name="check" size={18} /> Up to {p.maxDevices} devices
-                          </li>
-                          {p.features.map((f) => (
-                            <li key={f}>
-                              <Icon name="check" size={18} /> {f}
-                            </li>
-                          ))}
-                          <li>
-                            <Icon name="check" size={18} /> Unused days refundable for 14 days
-                          </li>
-                        </ul>
-                        <a
-                          className={featured ? "btn btn-primary btn-block" : "btn btn-secondary btn-block"}
-                          href={signedIn ? "#/app/checkout" : start}
-                          onClick={() => saveCart({ plan: p.id, dedicatedIp: false })}
-                        >
-                          Choose {p.name}
-                        </a>
-                      </article>
-                    );
-                  })}
-                  {addon && (
-                    <article className="plan plan-addon">
-                      <div className="plan-addon-copy">
-                        <div className="plan-head">
-                          <h3 className="plan-name">{addon.name}</h3>
-                          <span className="badge">Optional add-on</span>
-                        </div>
-                        <p className="plan-price">
-                          +{money(addon.amount, catalog.currency)} <span>{addonPeriod(addon)}</span>
-                        </p>
-                        <p className="plan-text">
-                          Most VPNs give you an address on a server shared with other customers. Ours is a whole server
-                          that only you use.
-                        </p>
-                        <a className="btn btn-secondary" href="#/app/checkout/dedicated-ip">
-                          Add it to a plan
-                        </a>
-                      </div>
-                      <ul className="check-list">
-                        {addon.features.map((f) => (
-                          <li key={f}>
-                            <Icon name="check" size={18} /> {f}
-                          </li>
-                        ))}
-                      </ul>
-                    </article>
-                  )}
+                <div className="pricing-layout">
+                  <div className="pricing-plans">
+                    <div className="plans" data-count={Math.min(catalog.plans.length, 4)}>
+                      {catalog.plans.map((p) => {
+                        const saving = savingPercent(catalog, p);
+                        const featured = p.id === defaultPlan(catalog).id;
+                        return (
+                          <article key={p.id} className={featured ? "plan plan-featured" : "plan"}>
+                            <div className="plan-body">
+                              <div className="plan-head">
+                                <h3 className="plan-name">{p.name}</h3>
+                                {saving > 0 && <span className="badge badge-success">Save {saving}%</span>}
+                              </div>
+                              <div className="plan-cost">
+                                <p className="plan-price">
+                                  {money(perMonth(p), catalog.currency)} <span>per month</span>
+                                </p>
+                                <p className="plan-paid">
+                                  {money(p.amount, catalog.currency)} paid once {forTerm(p.months)}
+                                </p>
+                              </div>
+                              <ul className="check-list">
+                                <li>
+                                  <Icon name="check" size={18} /> Up to {p.maxDevices} devices
+                                </li>
+                                {p.features.map((f) => (
+                                  <li key={f}>
+                                    <Icon name="check" size={18} /> {f}
+                                  </li>
+                                ))}
+                                <li>
+                                  <Icon name="check" size={18} /> Unused days refundable for 14 days
+                                </li>
+                              </ul>
+                              <a
+                                className={featured ? "btn btn-primary btn-block" : "btn btn-secondary btn-block"}
+                                href={signedIn ? "#/app/checkout" : start}
+                                onClick={() => saveCart({ plan: p.id, addons: [] })}
+                              >
+                                Choose {p.name}
+                              </a>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                    <section className="included" aria-labelledby="included-title">
+                      <h3 className="included-title" id="included-title">
+                        Included in every plan
+                      </h3>
+                      <IncludedList catalog={catalog} />
+                    </section>
+                  </div>
+                  <AddOns catalog={catalog} />
                 </div>
                 <ul className="plan-promises">
                   <li>
@@ -457,6 +442,80 @@ export function Landing() {
 
       <SiteFooter />
     </div>
+  );
+}
+
+/**
+ * What every plan includes: the devices the smallest plan allows, then
+ * FEATURES, each by its title. Shown with the prices here and at checkout,
+ * so the two never disagree.
+ */
+export function IncludedList({ catalog }: { catalog: Catalog }) {
+  const devices = Math.min(...catalog.plans.map((p) => p.maxDevices ?? 0));
+  return (
+    <ul className="included-list">
+      {devices > 0 && (
+        <li>
+          <Icon name="devices" size={18} /> Up to {devices} devices
+        </li>
+      )}
+      {FEATURES.map((f) => (
+        <li key={f.title}>
+          <Icon name={f.icon} size={18} /> {f.title}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Every add-on on sale, apart from the plans: they cost extra, on top of any plan. */
+function AddOns({ catalog }: { catalog: Catalog }) {
+  if (catalog.addons.length === 0) return null;
+  return (
+    <section className="addons" aria-labelledby="addons-title">
+      <div className="addons-head">
+        <span className="addons-icon" aria-hidden="true">
+          <Icon name="plus" size={20} />
+        </span>
+        <div>
+          <h3 className="addons-title" id="addons-title">
+            Add-ons
+          </h3>
+          <p className="addons-text">
+            Optional, and the only things that cost extra. Add one to any plan. Paid once, never renews on its own.
+          </p>
+        </div>
+      </div>
+      <div className="addon-cards">
+        {catalog.addons.map((a) => (
+          <article key={a.id} className="addon-card">
+            <div className="addon-card-body">
+              <div className="addon-card-copy">
+                <div className="plan-head">
+                  <h4 className="plan-name">{a.name}</h4>
+                  <span className="badge badge-brand">Add-on</span>
+                </div>
+                <p className="plan-price">
+                  +{money(a.amount, catalog.currency)} <span>{addonPeriod(a)}</span>
+                </p>
+                <a className="btn btn-secondary" href="#/app/checkout" onClick={() => saveCart(addingAddon(loadCart(), a.id))}>
+                  Add it to a plan
+                </a>
+              </div>
+              {a.features.length > 0 && (
+                <ul className="check-list">
+                  {a.features.map((f) => (
+                    <li key={f}>
+                      <Icon name="check" size={18} /> {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 

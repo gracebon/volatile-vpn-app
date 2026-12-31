@@ -19,13 +19,19 @@ export interface Product {
   currency: string;
   /** Plans: how many devices it covers. */
   maxDevices: number | null;
-  /** Add-ons: Dedicated IPs (30 days each) that one purchase gives. */
+  /** Add-ons: the credits (30 days each) that one purchase gives. */
   voucherCount: number | null;
 }
 
 export interface Catalog {
   /** In the server's display order. */
   plans: Product[];
+  /**
+   * Sold on top of a plan, and every one on sale is offered. A new Dedicated IP
+   * (another length or place) needs no new code. Another kind of add-on does:
+   * after payment every add-on line is taken for Dedicated IP credits
+   * (lib/dedicatedIp.ts), and an order holds 5 items at most.
+   */
   addons: Product[];
   /** Plan vouchers: a month of the plan each, bought apart from the account that uses them. */
   vouchers: Product[];
@@ -96,7 +102,8 @@ export const NO_PLAN = "none";
 export interface Order {
   /** A plan's product id, or NO_PLAN. */
   plan: string;
-  dedicatedIp: boolean;
+  /** The add-ons ticked, by product id. */
+  addons: string[];
 }
 
 /** The plan picked by default: a year if there is one (the usual best value), else the longest. */
@@ -108,7 +115,7 @@ export function planById(catalog: Catalog, id: string): Product {
   return catalog.plans.find((p) => p.id === id) ?? defaultPlan(catalog);
 }
 
-/** The Dedicated IP offered with a plan: the one for the same term, else the shortest. */
+/** The add-on suggested with a plan: the one for the same term, else the shortest. */
 export function addonFor(catalog: Catalog, plan: Product | null): Product | null {
   if (catalog.addons.length === 0) return null;
   return catalog.addons.find((a) => a.months === plan?.months) ??
@@ -120,17 +127,36 @@ function orderPlan(catalog: Catalog, order: Order): Product | null {
   return order.plan === NO_PLAN ? null : planById(catalog, order.plan);
 }
 
+/** The add-ons an order buys, in the price list's order; any no longer for sale are left out. */
+export function orderAddons(catalog: Catalog, order: Order): Product[] {
+  return catalog.addons.filter((a) => order.addons.includes(a.id));
+}
+
 /** The product ids checkout sends: never an amount. */
 export function orderItems(catalog: Catalog, order: Order): string[] {
-  const plan = orderPlan(catalog, order);
-  const addon = order.dedicatedIp ? addonFor(catalog, plan) : null;
-  return [plan?.id, addon?.id].filter((id): id is string => !!id);
+  return [orderPlan(catalog, order)?.id, ...orderAddons(catalog, order).map((a) => a.id)]
+    .filter((id): id is string => !!id);
+}
+
+/** The order with an add-on ticked or not. */
+export function withAddon(order: Order, id: string, ticked: boolean): Order {
+  const addons = order.addons.filter((a) => a !== id);
+  return { ...order, addons: ticked ? [...addons, id] : addons };
+}
+
+/**
+ * "Add it to a plan": the add-on ticked, and the plan already in the basket
+ * kept. With none chosen yet, a running plan is kept (or, with none, checkout
+ * offers its default).
+ */
+export function addingAddon(order: Order, id: string): Order {
+  return withAddon(order.plan ? order : { ...order, plan: NO_PLAN }, id, true);
 }
 
 /** How long an add-on purchase lasts: "for 30 days". */
 export function addonPeriod(addon: Product): string {
-  const ips = addon.voucherCount ?? 1;
-  return ips === 1 ? "for 30 days" : `for ${ips} periods of 30 days`;
+  const periods = addon.voucherCount ?? 1;
+  return periods === 1 ? "for 30 days" : `for ${periods} periods of 30 days`;
 }
 
 export interface Line {
@@ -185,12 +211,11 @@ export function quote(catalog: Catalog, order: Order): Quote {
   const lines: Line[] = plan
     ? [{ label: `Volatile VPN, ${plan.name}`, detail: "Paid once, never renews on its own", amount: plan.amount }]
     : [];
-  const addon = order.dedicatedIp ? addonFor(catalog, plan) : null;
-  if (addon) {
-    const ips = addon.voucherCount ?? 1;
+  for (const addon of orderAddons(catalog, order)) {
+    const periods = addon.voucherCount ?? 1;
     lines.push({
       label: addon.name,
-      detail: ips === 1 ? "One IP for 30 days" : `${ips} IPs of 30 days each, used when you like`,
+      detail: periods === 1 ? "30 days, paid once" : `${periods} periods of 30 days, paid once`,
       amount: addon.amount,
     });
   }

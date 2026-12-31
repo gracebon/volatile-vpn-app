@@ -1399,19 +1399,8 @@ a:has(> .logo) {
   justify-self: center;
 }
 
-.plan-addon {
-  grid-column: 1 / -1;
-}
-
-.plan-addon-copy {
-  display: grid;
-  gap: 14px;
-  justify-items: start;
-  align-content: start;
-}
-
 @media (min-width: 860px) {
-  /* As many columns as plans, so the add-on below can span them all. */
+  /* As many columns as plans. */
   .plans[data-count="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1427,8 +1416,207 @@ a:has(> .logo) {
   .plans > .plan {
     max-width: none;
   }
+}
 
-  .plan-addon {
+/* The pricing section: the plans with what every plan includes, then the
+   add-ons, under them or, once the section has room for both, beside them. */
+.pricing {
+  container-type: inline-size;
+}
+
+.pricing-layout,
+.pricing-plans {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* The plans fill their column: no cap, and no centring that would shrink them. */
+.pricing-plans .plans {
+  max-width: none;
+  margin-inline: 0;
+}
+
+/* Each plan card fills its track. One with room (a tablet's single column)
+   puts its lines beside its price, so tablets use their width. */
+.pricing-plans .plans > .plan {
+  max-width: none;
+  container-type: inline-size;
+}
+
+.plan-body {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+@container (min-width: 560px) {
+  .plan-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "head lines"
+      "cost lines"
+      "cta lines";
+    column-gap: 36px;
+  }
+
+  .plan-body > .plan-head {
+    grid-area: head;
+  }
+
+  .plan-body > .plan-cost {
+    grid-area: cost;
+  }
+
+  .plan-body > .check-list {
+    grid-area: lines;
+    align-self: start;
+  }
+
+  .plan-body > .btn {
+    grid-area: cta;
+    align-self: end;
+  }
+}
+
+/* From a 1920px screen: below that, the plans keep more room stacked over the add-ons. */
+@container (min-width: 1600px) {
+  .pricing-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* What every plan includes: one list under the plans, and the same at checkout. */
+.included {
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.included-title {
+  margin: 0 0 16px;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.included-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.included-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-2);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.included-list .icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--brand-text);
+}
+
+.included-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.included-note .icon {
+  flex-shrink: 0;
+  color: var(--success);
+}
+
+@media (min-width: 720px) {
+  .included-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 14px 24px;
+  }
+}
+
+/* Add-ons, the only things that cost extra: set apart from the plans by a
+   dashed edge and the brand's tint (checkout's .addons-card matches). */
+.addons {
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: 22px;
+  border: 1.5px dashed var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.addons-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.addons-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid var(--brand-border);
+  background: var(--surface);
+  color: var(--brand-text);
+}
+
+.addons-title {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.addons-text {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* As many add-ons side by side as fit. */
+.addon-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+}
+
+.addon-card {
+  container-type: inline-size;
+  padding: clamp(20px, 3vw, 26px);
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.addon-card-body {
+  display: grid;
+  gap: 18px;
+}
+
+.addon-card-copy {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  align-content: start;
+}
+
+/* Its lines beside the price only when the card itself has room, whatever the screen. */
+@container (min-width: 600px) {
+  .addon-card-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     column-gap: 36px;
@@ -2851,6 +3039,52 @@ a.stat:hover {
 .plan-option-price strong,
 .addon-check-price strong {
   font-size: 1.05rem;
+}
+
+/* Checkout's add-ons: the landing page's dashed edge and tint, a tick each,
+   as many side by side as fit. */
+.addons-card {
+  border: 1.5px dashed var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.addon-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addon-option {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.addon-option .addon-check-price {
+  white-space: normal;
+}
+
+/* The smallest phones still fit the text beside its tick. */
+.addon-option .addon-check-text {
+  flex-basis: 160px;
+}
+
+/* Phones: the price drops under the text, so it lines up with it, on one line. */
+@media (max-width: 479px) {
+  .addon-option .addon-check-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    margin-left: 34px;
+  }
 }
 
 .addon-offer-highlight {

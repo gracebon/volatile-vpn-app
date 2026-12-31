@@ -315,6 +315,7 @@ export function describeError(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === "network_error") return "We couldn't reach our servers. Check your internet connection and try again.";
     if (e.code === "price_changed") return "Our prices changed while you were checking out. Please check the new total.";
+    if (e.code === "unknown_item") return "Part of your order is no longer for sale, so we've updated it. Please check your order before you pay.";
     if (e.code === "too_many_orders") return "You have several unpaid orders already. Please pay one, or try again tomorrow.";
     if (e.code === "refund_window_closed") return "Refunds can be asked for within 14 days of paying, and that time has passed.";
     if (e.code === "terms_required") return "Please accept our Terms of Service first.";
