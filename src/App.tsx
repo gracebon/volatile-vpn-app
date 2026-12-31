@@ -1,3 +1,4 @@
+import { UpdateNotice } from "./components/InstallApp";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "./components/Icon";
 import { LogoMark } from "./components/Logo";
@@ -139,6 +140,7 @@ function Main({ api, auth, buyerAuth, mock }: Pick<AppState, "api" | "auth" | "b
       )}
       {page}
       {ready && !target && path !== "/reset" && <SupportChat path={path} />}
+      <UpdateNotice />
     </AppContext.Provider>
   );
 }

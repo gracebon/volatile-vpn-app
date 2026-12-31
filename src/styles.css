@@ -7,6 +7,14 @@
 
 :root {
   color-scheme: light;
+  /* Layout widths (tiers in LAYOUT below): content grows with the screen. */
+  --site-max: 1160px;
+  --page-max: 1120px;
+  --edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  /* The phone tab bar's real height, the phone's own navigation area included
+     (set by the app shell as it changes; 0 where there's no tab bar). Everything
+     pinned above it is placed from this, so nothing overlaps it. */
+  --tabbar-h: 0px;
   --bg: #f7f8fa;
   --tint: #f0f2f7;
   --surface: #ffffff;
@@ -193,7 +201,8 @@ button {
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 18px;
+  max-width: 100%;
+  padding: 8px 18px;
   border: 1px solid transparent;
   border-radius: 12px;
   font-weight: 650;
@@ -201,7 +210,7 @@ button {
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  text-wrap: balance;
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
@@ -266,7 +275,7 @@ button {
 
 .btn-sm {
   min-height: 36px;
-  padding: 0 12px;
+  padding: 6px 12px;
   border-radius: 10px;
   font-size: 0.875rem;
 }
@@ -846,15 +855,48 @@ a:has(> .logo) {
   font-size: 0.92rem;
 }
 
+/* ============================================================= LAYOUT === */
+/* One set of widths for every page. Phones and tablets use the whole screen
+   less a gutter that clears notches; from 1600px wide the content keeps
+   growing, to 2200px on ultrawide monitors, and grids add columns rather than
+   leaving margins. Long text keeps its own readable width. */
+
+@media (min-width: 600px) {
+  :root {
+    --edge: max(24px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --site-max: 1400px;
+    --page-max: 1400px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --site-max: 1640px;
+    --page-max: 1640px;
+  }
+}
+
+@media (min-width: 2560px) {
+  :root {
+    --site-max: 2200px;
+    --page-max: 2200px;
+  }
+}
+
 /* =============================================================== SITE === */
 
 .container {
-  width: min(1160px, 100% - 32px);
+  width: min(var(--site-max), 100% - 2 * var(--edge));
   margin-inline: auto;
 }
 
 .container.narrow {
-  width: min(780px, 100% - 32px);
+  width: min(780px, 100% - 2 * var(--edge));
 }
 
 .site-header {
@@ -1050,7 +1092,7 @@ a:has(> .logo) {
 }
 
 .mock-facts dt {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1117,8 +1159,10 @@ a:has(> .logo) {
   text-wrap: pretty;
 }
 
+/* As many columns as fit: four on a laptop, up to seven on an ultrawide. */
 .feature-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 16px;
 }
 
@@ -1482,8 +1526,9 @@ a:has(> .logo) {
   color: rgb(255 255 255 / 0.88);
 }
 
+/* The bottom padding keeps the last line clear of the chat button in the corner. */
 .site-footer {
-  padding: 28px 0 calc(28px + env(safe-area-inset-bottom));
+  padding: 28px 0 calc(82px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
 }
 
@@ -1778,7 +1823,7 @@ a:has(> .logo) {
   justify-content: space-between;
   gap: 12px;
   min-height: 60px;
-  padding: 0 16px;
+  padding: 0 var(--edge);
   padding-top: env(safe-area-inset-top);
   background: var(--masthead);
   backdrop-filter: saturate(1.4) blur(14px);
@@ -1798,7 +1843,7 @@ a:has(> .logo) {
   z-index: 40;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px max(4px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
   background: var(--masthead);
   backdrop-filter: saturate(1.4) blur(14px);
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
@@ -1812,13 +1857,30 @@ a:has(> .logo) {
   padding: 6px 2px;
   border-radius: 12px;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 650;
   text-decoration: none;
 }
 
 .tab[aria-current="page"] {
   color: var(--brand-text);
+  font-weight: 750;
+}
+
+/* The current tab's icon sits in a soft pill, and a tap shows at once. */
+.tab .icon {
+  box-sizing: content-box;
+  padding: 4px 18px;
+  border-radius: 999px;
+  transition: background-color 0.15s;
+}
+
+.tab[aria-current="page"] .icon {
+  background: var(--brand-soft);
+}
+
+.tab:active .icon {
+  background: var(--tint);
 }
 
 .tab[aria-current="page"] .icon {
@@ -1850,9 +1912,9 @@ a:has(> .logo) {
   gap: 20px;
   align-content: start;
   width: 100%;
-  max-width: 1120px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: 20px 16px calc(100px + env(safe-area-inset-bottom));
+  padding: 20px var(--edge) calc(var(--tabbar-h) + 36px);
 }
 
 .page-header {
@@ -1973,7 +2035,7 @@ a:has(> .logo) {
   border-radius: 999px;
   background: var(--brand-soft);
   color: var(--brand-text);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -2601,7 +2663,7 @@ a.stat:hover {
 
 .credits-label {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2861,7 +2923,7 @@ a.stat:hover {
 
 .checkout-bar {
   position: fixed;
-  inset: auto 0 calc(64px + env(safe-area-inset-bottom)) 0;
+  inset: auto 0 var(--tabbar-h) 0;
   z-index: 35;
   display: flex;
   align-items: center;
@@ -2891,7 +2953,7 @@ a.stat:hover {
 
 /* Room for the bar under the last card. */
 .page:has(.checkout-bar) {
-  padding-bottom: calc(176px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--tabbar-h) + 112px);
 }
 
 .plan-price {
@@ -3046,21 +3108,10 @@ button.back-link {
 }
 
 @media (min-width: 600px) {
-  .feature-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .why-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .container {
-    width: min(1160px, 100% - 48px);
-  }
-
-  .container.narrow {
-    width: min(780px, 100% - 48px);
-  }
 }
 
 @media (min-width: 720px) {
@@ -3086,6 +3137,10 @@ button.back-link {
     gap: 8px;
     height: 100dvh;
     padding: 18px 12px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    /* A short window (a phone on its side) scrolls the rail instead of cutting off its foot. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-right: 1px solid var(--border);
     background: var(--surface);
   }
@@ -3179,10 +3234,6 @@ button.back-link {
     min-height: 520px;
   }
 
-  .feature-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
   .split {
     grid-template-columns: 1.05fr 0.95fr;
   }
@@ -3201,6 +3252,11 @@ button.back-link {
 
   .account-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The five reasons: three across, then all five in a row from 1600px. */
+  .why-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .checkout {
@@ -3281,9 +3337,67 @@ button.back-link {
   }
 }
 
+/* A newer version is ready: a quiet bar above the tab bar, never in the way of the page. */
+.update-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(var(--tabbar-h), env(safe-area-inset-bottom)) + 14px);
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.16));
+  transform: translateX(-50%);
+  font-size: 0.92rem;
+}
+
+@media (min-width: 768px) {
+  .update-notice {
+    bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Wide screens: the extra width goes to more columns, never to longer lines. */
+@media (min-width: 1280px) {
+  /* Policies: the tabs become a menu beside the text, which keeps a reading width. */
+  .legal.container.narrow {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+    width: min(1180px, 100% - 2 * var(--edge));
+  }
+
+  .legal-tabs {
+    position: sticky;
+    top: 24px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .legal-doc {
+    max-width: 78ch;
+  }
+}
+
 @media (min-width: 1600px) {
-  .page {
-    max-width: 1240px;
+  .why-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1920px) {
+  /* As many cards across as fit: three on a 1920 screen, four at 2560. */
+  .account-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
   }
 }
 
@@ -3448,7 +3562,7 @@ textarea.input {
 /* The support chat: a button in the corner, a panel above it (the whole screen on phones). */
 .chat-launcher {
   position: fixed;
-  right: 20px;
+  right: calc(20px + env(safe-area-inset-right));
   bottom: calc(20px + env(safe-area-inset-bottom));
   z-index: 45;
   display: inline-flex;
@@ -3474,6 +3588,23 @@ textarea.input {
   box-shadow: var(--shadow-lg), var(--ring);
 }
 
+/* The chat button in the app's top bar on phones: the slot makes no box of its own. */
+.chat-slot {
+  display: contents;
+}
+
+.chat-bar-btn {
+  position: relative;
+}
+
+.chat-bar-btn .chat-launcher-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--brand);
+  color: #fff;
+}
+
 .chat-launcher-count {
   min-width: 20px;
   padding: 1px 6px;
@@ -3487,8 +3618,8 @@ textarea.input {
 
 .chat-panel {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
   z-index: 60;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -3569,11 +3700,11 @@ textarea.input {
   }
 
   .chat-launcher.chat-in-app {
-    bottom: calc(78px + env(safe-area-inset-bottom));
+    bottom: calc(var(--tabbar-h) + 12px);
   }
 
   .chat-launcher.chat-checkout {
-    bottom: calc(148px + env(safe-area-inset-bottom));
+    bottom: calc(var(--tabbar-h) + 84px);
   }
 
   .chat-panel {
@@ -3589,6 +3720,11 @@ textarea.input {
 @media (min-width: 768px) and (max-width: 1099px) {
   .chat-launcher.chat-checkout {
     bottom: 88px;
+  }
+
+  /* The checkout's last line ends above the chat button, which sits above the total. */
+  .page:has(.checkout-bar) {
+    padding-bottom: 152px;
   }
 }
 
@@ -3608,6 +3744,117 @@ textarea.input {
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* On touch screens a link-style button gets a 44px target without moving the layout. */
+@media (pointer: coarse) {
+  .link-button {
+    padding: 12px 4px;
+    margin: -12px -4px;
+  }
+
+  .site-nav a,
+  .site-footer-links a,
+  .legal-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .btn-sm,
+  .segmented button {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .topbar > a,
+  .link-btn,
+  .back-link {
+    min-height: 44px;
+  }
+
+  .link-btn,
+  .back-link {
+    margin-block: -10px;
+  }
+
+  /* The account circle keeps its size; an invisible margin takes the tap. */
+  .avatar {
+    position: relative;
+  }
+
+  .avatar::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+}
+
+/* Short screens (a phone on its side): the bars and the rail slim down, and the
+   chat button is just its icon. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar {
+    min-height: 48px;
+  }
+
+  .site-header-inner {
+    min-height: 52px;
+  }
+
+  .site-logo img {
+    width: auto;
+    height: 36px;
+  }
+
+  /* Big headings follow the screen's height too, so the first screen shows the buttons. */
+  .hero {
+    padding-block: 28px 40px;
+  }
+
+  .display {
+    font-size: clamp(2rem, 1rem + 6vh, 3rem);
+  }
+
+  .tabbar {
+    padding-top: 2px;
+  }
+
+  .tab {
+    padding-block: 3px;
+  }
+
+  .sidebar {
+    gap: 4px;
+    padding-block: 8px;
+  }
+
+  .sidebar-logo {
+    padding: 0 0 6px;
+  }
+
+  .nav-item {
+    min-height: 44px;
+  }
+
+  .sidebar-foot {
+    gap: 6px;
+  }
+
+  .plan-pill {
+    padding: 8px;
+  }
+
+  .chat-launcher {
+    padding: 13px;
+  }
+
+  .chat-launcher-label {
+    display: none;
+  }
 }
 
 /* Renewing a dedicated IP: the deadline, then the form it opens. */

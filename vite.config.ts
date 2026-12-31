@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import { contentSecurityPolicy, originsFor } from "./vite.csp.ts";
+import { serviceWorker } from "./vite.pwa.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -15,7 +16,7 @@ export default defineConfig(({ command, mode }) => {
     tsconfig: here("tsconfig.json"),
     // Relative asset paths: the build works from any static host or sub-path.
     base: "./",
-    plugins: [contentSecurityPolicy(origins)],
+    plugins: [contentSecurityPolicy(origins), serviceWorker()],
     build: { target: "es2022" },
     server: { host: "127.0.0.1", port: 5173 },
     preview: { host: "127.0.0.1", port: 4173 },

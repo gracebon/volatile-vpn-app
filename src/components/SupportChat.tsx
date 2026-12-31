@@ -1,4 +1,5 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { ApiError, type ChatMessage } from "../lib/api";
 import { base64url } from "../lib/bytes";
 import { accessToken, useApp } from "../services";
@@ -7,6 +8,35 @@ import { Icon } from "./Icon";
 // A guest's chat is theirs by a key made here and kept in this browser; only
 // its SHA-256 reaches the server. A signed-in customer's chat is their account's.
 const KEY = "vvpn.chat";
+
+// On phones the app's top bar holds the chat button, so nothing floats over the
+// page or the tab bar. The bar marks the spot with <ChatSlot />; anywhere else
+// (the public pages, tablets, computers) the button floats in the corner.
+const PHONE = "(max-width: 767px)";
+let slot: HTMLElement | null = null;
+const slotWatchers = new Set<() => void>();
+
+function placeSlot(el: HTMLElement | null) {
+  slot = el;
+  slotWatchers.forEach((tell) => tell());
+}
+
+function watchSlot(tell: () => void) {
+  slotWatchers.add(tell);
+  return () => {
+    slotWatchers.delete(tell);
+  };
+}
+
+function watchPhone(tell: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", tell);
+  return () => query.removeEventListener("change", tell);
+}
+
+export function ChatSlot() {
+  return <span className="chat-slot" ref={placeSlot} />;
+}
 const OPEN_POLL_MS = 4_000;
 const CLOSED_POLL_MS = 60_000;
 
@@ -124,16 +154,26 @@ export function SupportChat({ path }: { path: string }) {
   }
 
   const where = path.startsWith("/app/checkout") ? " chat-checkout" : path.startsWith("/app") ? " chat-in-app" : "";
+  const inBar = useSyncExternalStore(watchSlot, () => slot);
+  const phone = useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches);
+  const bar = phone ? inBar : null;
+
+  const launcher = bar ? (
+    <button type="button" className="icon-btn chat-bar-btn" onClick={() => setOpen(true)} aria-label="Chat with us">
+      <Icon name="chat" size={18} />
+      {unread > 0 && <span className="chat-launcher-count">{unread}</span>}
+    </button>
+  ) : (
+    <button type="button" className={`chat-launcher${where}`} onClick={() => setOpen(true)} aria-label="Chat with us">
+      <Icon name="chat" size={22} />
+      <span className="chat-launcher-label">Chat with us</span>
+      {unread > 0 && <span className="chat-launcher-count">{unread}</span>}
+    </button>
+  );
 
   return (
     <>
-      {!open && (
-        <button type="button" className={`chat-launcher${where}`} onClick={() => setOpen(true)} aria-label="Chat with us">
-          <Icon name="chat" size={22} />
-          <span className="chat-launcher-label">Chat with us</span>
-          {unread > 0 && <span className="chat-launcher-count">{unread}</span>}
-        </button>
-      )}
+      {!open && (bar ? createPortal(launcher, bar) : launcher)}
       {open && (
         <section className={`chat-panel${where}`} role="dialog" aria-label="Chat with us">
           <header className="chat-head">

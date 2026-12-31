@@ -1,7 +1,8 @@
 import { isKeyAccount } from "../../lib/accountKey";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Icon, type IconName } from "../../components/Icon";
 import { Logo } from "../../components/Logo";
+import { ChatSlot } from "../../components/SupportChat";
 import { TermsGate } from "../../components/Terms";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { useDeviceSync } from "../../devices";
@@ -19,8 +20,35 @@ function isCurrent(path: string, item: string): boolean {
 }
 
 /** The dashboard frame. Guests see all of it; where a signed-in customer has their plan and sign-out, they get "Get started" and "Sign in". */
+/**
+ * Publishes the phone tab bar's real height as --tabbar-h, so whatever sits above
+ * it (the checkout total, the chat button, the end of each page) clears it. The
+ * height includes the room the bar leaves for the phone's own navigation (the
+ * home bar or the Android buttons) and follows text size; it's 0 where the bar is
+ * hidden (tablets and desktops).
+ */
+function useTabbarHeight() {
+  const tabbar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const bar = tabbar.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--tabbar-h", `${bar.offsetHeight}px`);
+    publish();
+    const watch = new ResizeObserver(publish);
+    // The whole bar: the phone's navigation area is padding, and changes when the phone turns.
+    watch.observe(bar, { box: "border-box" });
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--tabbar-h");
+    };
+  }, []);
+  return tabbar;
+}
+
 export function Shell({ path, children }: { path: string; children: ReactNode }) {
   const { auth, session, mock, plan, termsStatus } = useApp();
+  const tabbar = useTabbarHeight();
   // Signed in, but the terms in force not yet accepted: the gate stands in for the page.
   const needsTerms = !!session && !!termsStatus.data && !termsStatus.data.accepted_at;
   useDeviceSync();
@@ -95,6 +123,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
             <Logo height={34} />
           </a>
           <div className="topbar-actions">
+            <ChatSlot />
             <ThemeToggle />
             {session ? (
               <a href="#/app/account" className="avatar" aria-label="Account">
@@ -121,7 +150,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
         <main className="page">{needsTerms ? <TermsGate /> : children}</main>
       </div>
 
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label="Main" ref={tabbar}>
         {NAV.map((item) => (
           <a
             key={item.path}

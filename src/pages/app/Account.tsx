@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { applyTheme, useTheme } from "../../components/ThemeToggle";
 import { AuthForm } from "../../components/AuthForm";
+import { InstallCard } from "../../components/InstallApp";
 import { Badge, Card, CopyButton, Field, Notice, PageHeader, PasswordInput, Spinner } from "../../components/ui";
 import { ApiError, type BillingOrder } from "../../lib/api";
 import { dateOf, download, orderNumber } from "../../lib/format";
@@ -143,6 +144,8 @@ export function Account() {
         <BackupCard />
 
         {appearance}
+
+        <InstallCard />
 
         <Card title="Sign out" description="Your devices stay connected. Their keys stay on this device.">
           <div className="actions">

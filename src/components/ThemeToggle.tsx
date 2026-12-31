@@ -10,9 +10,13 @@ export function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+/** The browser's and the installed app's bars, in the page's background colour. */
+const BAR_COLOUR: Record<Theme, string> = { light: "#f7f8fa", dark: "#0b0b0d" };
+
 export function applyTheme(theme: Theme): void {
   if (theme === "dark") document.documentElement.dataset.theme = "dark";
   else delete document.documentElement.dataset.theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR_COLOUR[theme]);
   try {
     localStorage.setItem(KEY, theme);
   } catch {

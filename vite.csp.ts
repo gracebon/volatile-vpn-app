@@ -16,6 +16,9 @@ export function contentSecurityPolicy(origins: string[]): Plugin {
     "script-src 'self'",
     "style-src 'self'",
     "img-src 'self'",
+    // The installable app: its manifest and its service worker, both from this site.
+    "manifest-src 'self'",
+    "worker-src 'self'",
     `connect-src ${origins.join(" ")}`,
     "base-uri 'none'",
     "form-action 'none'",
