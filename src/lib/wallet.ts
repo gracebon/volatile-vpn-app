@@ -7,6 +7,7 @@
 // call it guards: a redemption is recorded as started (with its key pair)
 // before the voucher is sent, so a lost answer can be retried with the same key.
 import type { AccountDevice, DeviceSession, ExitStatus, ExitView } from "./api";
+import { type OpenVpnSettings, readOpenVpnSettings, sameServer } from "./openvpn";
 import type { Transport, Voucher } from "./voucher";
 import { type DnsFilter, isDnsFilter, WG_KEY, type WireGuardSettings } from "./wireguard";
 
@@ -55,20 +56,29 @@ export interface StoredExit {
 export const PLATFORMS = ["iphone", "android", "mac", "windows", "linux"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
-/** A device on the shared VPN. Its private key exists only here; the server knows the public half. */
+/**
+ * A device on the shared VPN. A WireGuard device's private key exists only
+ * here, and the server knows the public half; a blocked-network device's
+ * token secret exists only here, and the server keeps its hash.
+ */
 export interface StoredDevice {
   /** The device_id sent to connect: one session per device. */
   id: string;
   name: string;
   platform: Platform;
-  private_key: string;
-  public_key: string;
+  /** Blocked-network mode: OpenVPN over TCP 443. Absent for WireGuard. */
+  protocol?: "openvpn";
+  /** WireGuard only. */
+  private_key?: string;
+  public_key?: string;
   /** The country asked for; null lets the server pick the best location. */
   country: string | null;
   created_at: number;
   node_country?: string;
   node_city?: string | null;
   wireguard?: WireGuardSettings;
+  /** Blocked-network mode's server and token, once it's set up. */
+  openvpn?: OpenVpnSettings;
   expires_at?: string;
   /** What its DNS blocks (its config's DNS line); absent for nothing. */
   filter?: DnsFilter;
@@ -197,19 +207,23 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readDevice(d: unknown): StoredDevice | null {
   if (!isRecord(d)) return null;
+  const openvpn = d.protocol === "openvpn";
   if (
     !str(d.id, UUID) || typeof d.name !== "string" || d.name.length > 60 ||
-    !PLATFORMS.includes(d.platform as Platform) || !str(d.private_key, WG_KEY) || !str(d.public_key, WG_KEY)
+    !PLATFORMS.includes(d.platform as Platform) ||
+    (!openvpn && (!str(d.private_key, WG_KEY) || !str(d.public_key, WG_KEY)))
   ) {
     return null;
   }
-  const wireguard = readSettings(d.wireguard);
+  const wireguard = openvpn ? undefined : readSettings(d.wireguard);
+  const ovpn = openvpn ? readOpenVpnSettings(d.openvpn) : null;
   return {
     id: d.id,
     name: d.name,
     platform: d.platform as Platform,
-    private_key: d.private_key,
-    public_key: d.public_key,
+    ...(openvpn
+      ? { protocol: "openvpn" as const, ...(ovpn && { openvpn: ovpn }) }
+      : { private_key: d.private_key as string, public_key: d.public_key as string }),
     country: str(d.country, COUNTRY) ? d.country : null,
     created_at: typeof d.created_at === "number" ? d.created_at : 0,
     ...(str(d.node_country, COUNTRY) && { node_country: d.node_country }),
@@ -223,19 +237,25 @@ function readDevice(d: unknown): StoredDevice | null {
 
 /** Folds a connect answer into a stored device, flagging settings a new session replaced. */
 export function applySession(d: StoredDevice, s: DeviceSession): StoredDevice {
+  const place = { node_country: s.node.country_code, node_city: s.node.city, expires_at: s.expires_at };
+  if (s.openvpn) {
+    const old = d.openvpn;
+    const next = s.openvpn;
+    const changed = !!old && (!sameServer(old, next) || old.username !== next.username || old.password !== next.password);
+    return { ...d, ...place, openvpn: next, ...(changed && { config_changed: true }) };
+  }
   const old = d.wireguard;
   const next = s.wireguard;
+  if (!next) return { ...d, ...place };
   const changed = !!old &&
     (old.server_public_key !== next.server_public_key || old.preshared_key !== next.preshared_key ||
       old.endpoint !== next.endpoint || old.address !== next.address);
-  return {
-    ...d,
-    node_country: s.node.country_code,
-    node_city: s.node.city,
-    wireguard: next,
-    expires_at: s.expires_at,
-    ...(changed && { config_changed: true }),
-  };
+  return { ...d, ...place, wireguard: next, ...(changed && { config_changed: true }) };
+}
+
+/** Whether the device has a setup to scan or download: its first session came back. */
+export function isSetUp(d: StoredDevice): boolean {
+  return !!(d.wireguard || d.openvpn);
 }
 
 /** Parses a stored wallet or a backup; invalid entries are dropped, never repaired. */
@@ -252,10 +272,12 @@ export type DeviceStatus = "ok" | "changed" | "offline" | "ended" | "unknown";
 
 export function deviceStatus(d: StoredDevice, listed: AccountDevice[] | null): DeviceStatus {
   const saved = d.wireguard;
-  if (!saved || !listed) return "unknown";
+  if (!isSetUp(d) || !listed) return "unknown";
   const s = listed.find((x) => x.device_id === d.id);
   if (!s) return "ended";
   if (!s.node.online) return "offline";
+  if (d.openvpn) return s.openvpn && sameServer(s.openvpn, d.openvpn) ? "ok" : "changed";
+  if (!saved) return "unknown";
   const wg = s.wireguard;
   if (
     !wg || wg.server_public_key !== saved.server_public_key || wg.endpoint !== saved.endpoint || wg.address !== saved.address

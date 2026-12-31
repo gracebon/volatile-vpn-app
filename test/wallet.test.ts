@@ -213,6 +213,35 @@ describe("devices", () => {
     expect(readBackup(backupJson(wallet))).toEqual(wallet);
   });
 
+  it("keep a blocked-network device's token through a backup, without WireGuard keys, and drop a malformed one", () => {
+    const ovpn = {
+      remote: "198.51.100.11",
+      port: 443,
+      server_fingerprint: Array(32).fill("AB").join(":"),
+      username: "t_0123456789abcdef0123456789abcdef",
+      password: "sample_secret_0123456789abcdefghijklmnopqrs",
+    };
+    const openvpnDevice: StoredDevice = { id: "3d5f7a9b-1c2e-4f60-8a71-92b3c4d5e6f7", name: "My Android", platform: "android",
+      protocol: "openvpn", country: null, created_at: 4, openvpn: ovpn, filter: "shield" };
+    const unfinished: StoredDevice = { ...openvpnDevice, id: "4e6a8b0c-2d3f-4a51-9b82-a3c4d5e6f708" };
+    delete unfinished.openvpn;
+    const wallet: Wallet = { vouchers: [], exits: [], devices: [openvpnDevice, unfinished] };
+    expect(readBackup(backupJson(wallet))).toEqual(wallet);
+    const w = readWallet({
+      vouchers: [],
+      exits: [],
+      devices: [
+        // A WireGuard device needs its keys...
+        { ...device, id: "5f7b9c1d-3e4a-4b62-8c93-b4d5e6f70819", private_key: undefined },
+        // ...and a token that isn't one is left out, the device kept to set up again.
+        { ...openvpnDevice, openvpn: { ...ovpn, password: "x\nup /bin/sh" } },
+      ],
+    });
+    expect(w.devices).toHaveLength(1);
+    expect(w.devices[0]).not.toHaveProperty("openvpn");
+    expect(w.devices[0]).not.toHaveProperty("private_key");
+  });
+
   it("stand with their server as the account's device list shows it", () => {
     const set = applySession(device, session());
     const listed = (over: Partial<AccountDevice> = {}): AccountDevice[] => [{

@@ -40,6 +40,11 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
     text: "A modern, lightweight protocol that connects quickly and is easy on your battery.",
   },
   {
+    icon: "wifi",
+    title: "Blocked-network mode",
+    text: "When a network blocks VPNs, connect over the port secure websites use: OpenVPN over TCP 443, still quantum-resistant.",
+  },
+  {
     icon: "globe",
     title: "Choose your location",
     text: "Pick a country, or let us pick the least busy server for you. You can change it at any time.",
@@ -71,14 +76,14 @@ const WHY: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "shieldCheck",
     title: "Quantum-resistant everywhere",
-    text: "On by default for every connection: WireGuard and the links between our own servers.",
+    text: "On by default for every connection: WireGuard, blocked-network mode and the links between our own servers.",
   },
 ];
 
 const STEPS = [
   { title: "Create your account", text: "Use an email, or just an account key: no email needed. Your plan unlocks the whole network." },
   { title: "Add your devices", text: "Choose a location and get a ready-made setup for your phone or computer." },
-  { title: "Connect", text: "Open the free WireGuard app, import your setup and switch it on." },
+  { title: "Connect", text: "Open the free WireGuard app, or OpenVPN Connect in blocked-network mode, import your setup and switch it on." },
 ];
 
 const faq = (devices: number | null) => [
@@ -104,9 +109,13 @@ const faq = (devices: number | null) => [
   },
   {
     q: "Which devices can I use?",
-    a: `Anything that runs the free WireGuard app: iPhone, iPad, Android, Mac, Windows and Linux. ${
+    a: `Anything that runs the free WireGuard app: iPhone, iPad, Android, Mac, Windows and Linux. In blocked-network mode, you use the free OpenVPN Connect app instead, or OpenVPN on Linux. ${
       devices ? `You can use up to ${devices} devices on one plan.` : "You can use several on one plan."
     }`,
+  },
+  {
+    q: "Does it work on networks that block VPNs?",
+    a: "Usually, yes. When you add a device, choose blocked-network mode. It connects with OpenVPN over TCP port 443, the port secure websites use, so a network that only lets web traffic through lets it through too. A network that inspects traffic closely can still spot it and block it. It's slower than WireGuard, so use it where you need it. It's quantum-resistant too.",
   },
   {
     q: "Is there a kill switch?",

@@ -2852,7 +2852,8 @@ a.stat:hover {
 }
 
 /* A choice's description is a sentence: it wraps instead of being cut. */
-.filter-choices .location-text small {
+.filter-choices .location-text small,
+.connection-choices .location-text small {
   white-space: normal;
 }
 

@@ -33,7 +33,7 @@ export function Home() {
                 <h2 className="status-title">
                   {active.length === 1 ? "1 device is protected" : `${active.length} devices are protected`}
                 </h2>
-                <p className="status-text">Open the WireGuard app on a device and switch its tunnel on to connect.</p>
+                <p className="status-text">Open the WireGuard or OpenVPN Connect app on a device and switch it on to connect.</p>
               </>
             ) : (
               <>

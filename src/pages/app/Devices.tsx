@@ -5,6 +5,8 @@ import { QrCode } from "../../components/QrCode";
 import { Badge, EmptyState, Field, Flag, LoadMeter, Notice, PageHeader, Place, Spinner } from "../../components/ui";
 import {
   addDevice,
+  type Connection,
+  CONNECTION_CHOICES,
   DEFAULT_FILTER,
   deviceError,
   FAMILY_LIMITS,
@@ -20,7 +22,8 @@ import {
 } from "../../devices";
 import type { AccountDevice, VpnLocation } from "../../lib/api";
 import { countryName, dateOf, download } from "../../lib/format";
-import { deviceStatus, PLATFORMS, type Platform, type StoredDevice } from "../../lib/wallet";
+import { ovpnFileName, renderOvpn } from "../../lib/openvpn";
+import { deviceStatus, isSetUp, PLATFORMS, type Platform, type StoredDevice } from "../../lib/wallet";
 import { configFileName, type DnsFilter, renderConfig } from "../../lib/wireguard";
 import { SignInGate } from "../../components/SignInGate";
 import { accessToken, navigate, useApp, useWallet, wallet } from "../../services";
@@ -137,7 +140,7 @@ function ElsewhereRow({ device }: { device: AccountDevice }) {
       <span className="mini-text">
         <strong>{place}</strong>
         <span>
-          {device.protocol === "openvpn" ? "OpenVPN" : "WireGuard"}, until {dateOf(device.expires_at)}
+          {device.protocol === "openvpn" ? "Blocked-network mode" : "WireGuard"}, until {dateOf(device.expires_at)}
           {device.node.online ? "" : ". Its server is offline"}
         </span>
         {error && <span className="row-error">{error}</span>}
@@ -154,7 +157,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
   const info = PLATFORM_INFO[device.platform];
   // The server's view when the device list loaded, else what this browser last heard.
   const known = deviceStatus(device, listed);
-  const status = known !== "unknown" || !device.wireguard ? known : isActive(device) ? "ok" : "ended";
+  const status = known !== "unknown" || !isSetUp(device) ? known : isActive(device) ? "ok" : "ended";
   const ends = listed?.find((x) => x.device_id === device.id)?.expires_at ?? device.expires_at;
   const [panel, setPanel] = useState<"none" | "setup">("none");
   const [busy, setBusy] = useState<null | "renew" | "remove">(null);
@@ -162,8 +165,9 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
   // Set when the customer changes the filter here, to say what the new setup does.
   const [toggled, setToggled] = useState(false);
   // An ended setup no longer connects: only setting it up again helps.
-  const config = device.wireguard && status !== "ended" ? renderConfig(device.private_key, device.wireguard, device.filter) : null;
-  const fileName = configFileName(device.node_country ?? device.country ?? "vpn");
+  const file = status !== "ended" ? setupFile(device) : null;
+  const config = file?.config ?? null;
+  const fileName = file?.fileName ?? "";
 
   // Only the customer knows when the device has its new setup, so the
   // reminder stays until they say so: opening or downloading isn't enough.
@@ -182,7 +186,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
       await renewDevice(api, auth, device, setPlan);
       devices.refresh();
     } catch (e) {
-      setError(deviceError(e, device.country));
+      setError(deviceError(e, device.country, device.protocol ?? "wireguard"));
     } finally {
       setBusy(null);
     }
@@ -213,7 +217,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
             {device.node_country ? <Place country={device.node_country} city={device.node_city} /> : "Setting up"}
           </p>
         </div>
-        {!device.wireguard ? (
+        {!isSetUp(device) ? (
           <Badge>Not finished</Badge>
         ) : status === "offline" ? (
           <Badge tone="warning">Server offline</Badge>
@@ -233,9 +237,9 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
           <p>
             {toggled
               ? device.filter
-                ? `Scan the new QR code or import the new file, and ${device.name} switches to ${filterName(device.filter)}.`
-                : `Scan the new QR code or import the new file, and blocking stops on ${device.name}.`
-              : "Its settings changed. Scan the new QR code or import the new file to use them."}
+                ? `${renewHow(device)}, and ${device.name} switches to ${filterName(device.filter)}.`
+                : `${renewHow(device)}, and blocking stops on ${device.name}.`
+              : `Its settings changed. ${renewHow(device)} to use them.`}
           </p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={setUpAgain}>
             I've set it up again
@@ -245,7 +249,7 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
 
       <p className="device-meta">
         <Icon name="clock" size={16} />
-        {!device.wireguard
+        {!isSetUp(device)
           ? "Setup didn't finish. Try again to complete it."
           : status === "offline"
           ? "Its server isn't answering. Move it to another server, then set the device up again."
@@ -256,6 +260,11 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
           : ends
           ? `Works until ${dateOf(ends)}, when your plan ends`
           : "Works until your plan ends"}
+      </p>
+
+      <p className="device-meta">
+        <Icon name="wifi" size={16} />
+        {connectionLabel(device)}
       </p>
 
       {config && (
@@ -290,12 +299,12 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
             <Icon name="download" size={16} /> Download
           </button>
         )}
-        {(status !== "ok" || !device.wireguard) && (
+        {(status !== "ok" || !isSetUp(device)) && (
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => void renew()}>
             <Icon name="refresh" size={16} />{" "}
             {busy === "renew"
               ? "Working…"
-              : !device.wireguard
+              : !isSetUp(device)
               ? "Try again"
               : status === "offline"
               ? "Move to another server"
@@ -309,26 +318,53 @@ function DeviceCard({ device, listed }: { device: StoredDevice; listed: AccountD
         </button>
       </div>
 
-      {panel === "setup" && config && <SetupPanel platform={device.platform} config={config} fileName={fileName} place={device.node_country} />}
+      {panel === "setup" && file && (
+        <SetupPanel platform={device.platform} config={file.config} fileName={file.fileName} openvpn={file.openvpn} place={device.node_country} />
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
     </article>
   );
 }
 
-/** The QR code (phones) or file (computers), with the platform's three steps. */
+/** What the customer does with a new setup: OpenVPN apps import files only. */
+function renewHow(d: StoredDevice): string {
+  return d.protocol === "openvpn" ? "Import the new file" : "Scan the new QR code or import the new file";
+}
+
+/** How the device connects, for its card and its setup. */
+function connectionLabel(d: StoredDevice): string {
+  return d.protocol === "openvpn" ? "Blocked-network mode (OpenVPN over TCP 443)" : "Standard connection (WireGuard)";
+}
+
+/** The device's setup file as it stands now, or null before its first session. */
+function setupFile(d: StoredDevice): { config: string; fileName: string; openvpn: boolean } | null {
+  const place = d.node_country ?? d.country ?? "vpn";
+  if (d.openvpn) return { config: renderOvpn(d.openvpn, d.filter), fileName: ovpnFileName(place), openvpn: true };
+  if (d.wireguard && d.private_key) {
+    return { config: renderConfig(d.private_key, d.wireguard, d.filter), fileName: configFileName(place), openvpn: false };
+  }
+  return null;
+}
+
+/**
+ * The QR code (phones) or file (computers), with the platform's three steps.
+ * OpenVPN apps import files only, so a blocked-network setup is always a file.
+ */
 function SetupPanel({
   platform,
   config,
   fileName,
+  openvpn = false,
   place,
 }: {
   platform: Platform;
   config: string;
   fileName: string;
+  openvpn?: boolean;
   place?: string;
 }) {
   const info = PLATFORM_INFO[platform];
-  const [showQr, setShowQr] = useState(info.phone);
+  const [showQr, setShowQr] = useState(info.phone && !openvpn);
   return (
     <div className="setup">
       <div className="setup-visual">
@@ -346,14 +382,17 @@ function SetupPanel({
             <button type="button" className="btn btn-primary" onClick={() => download(fileName, config)}>
               <Icon name="download" size={18} /> Download file
             </button>
+            {openvpn && <p className="setup-caption">Contains this device's sign-in token: don't share it.</p>}
           </div>
         )}
-        <button type="button" className="link-btn" onClick={() => setShowQr(!showQr)}>
-          {showQr ? "Download a file instead" : "Show a QR code instead"}
-        </button>
+        {!openvpn && (
+          <button type="button" className="link-btn" onClick={() => setShowQr(!showQr)}>
+            {showQr ? "Download a file instead" : "Show a QR code instead"}
+          </button>
+        )}
       </div>
       <ol className="setup-steps">
-        {info.steps.map((s) => <li key={s}>{s}</li>)}
+        {(openvpn ? info.openvpnSteps : info.steps).map((s) => <li key={s}>{s}</li>)}
       </ol>
     </div>
   );
@@ -399,6 +438,7 @@ function AddDeviceWizard() {
   const [name, setName] = useState("");
   const [country, setCountry] = useState<string | null>(null);
   const [filter, setFilter] = useState<DnsFilter | null>(DEFAULT_FILTER);
+  const [connection, setConnection] = useState<Connection>("wireguard");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -424,17 +464,17 @@ function AddDeviceWizard() {
     setBusy(true);
     setError(null);
     try {
-      setCreated(await addDevice(api, auth, { name, platform, country, filter }, setPlan));
+      setCreated(await addDevice(api, auth, { name, platform, country, filter, connection }, setPlan));
       devices.refresh();
       setStep(2);
     } catch (e) {
-      setError(deviceError(e, country));
+      setError(deviceError(e, country, connection));
     } finally {
       setBusy(false);
     }
   }
 
-  const config = created?.wireguard ? renderConfig(created.private_key, created.wireguard, created.filter) : null;
+  const file = created ? setupFile(created) : null;
 
   return (
     <>
@@ -510,6 +550,32 @@ function AddDeviceWizard() {
             <p className="field-hint">
               {SHIELD_LIMITS} {filter === "family" ? `${FAMILY_LIMITS} ` : ""}You can change this later on the Devices page.
             </p>
+          </div>
+          <div className="field">
+            <span className="field-label" id="connection-label">
+              Connection
+            </span>
+            <div className="location-list connection-choices" role="radiogroup" aria-labelledby="connection-label">
+              {CONNECTION_CHOICES.map((c) => (
+                <button
+                  key={c.connection}
+                  type="button"
+                  role="radio"
+                  aria-checked={connection === c.connection}
+                  className="location"
+                  onClick={() => setConnection(c.connection)}
+                >
+                  <span className="location-icon">
+                    <Icon name={c.connection === "openvpn" ? "wifi" : "zap"} size={20} />
+                  </span>
+                  <span className="location-text">
+                    <strong>{c.label}</strong>
+                    <small>{c.text}</small>
+                  </span>
+                  {c.connection === "wireguard" && <Badge tone="brand">Recommended</Badge>}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="wizard-actions">
             <button type="button" className="btn btn-primary" disabled={!platform} onClick={() => setStep(1)}>
@@ -611,13 +677,18 @@ function AddDeviceWizard() {
                 <Icon name="shield" size={16} />
                 {filterStatus(created.filter)}
               </p>
+              <p className="device-meta">
+                <Icon name="wifi" size={16} />
+                {connectionLabel(created)}
+              </p>
             </div>
           </div>
-          {config && (
+          {file && (
             <SetupPanel
               platform={platform}
-              config={config}
-              fileName={configFileName(created.node_country ?? "vpn")}
+              config={file.config}
+              fileName={file.fileName}
+              openvpn={file.openvpn}
               place={created.node_country}
             />
           )}

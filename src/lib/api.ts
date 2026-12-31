@@ -8,6 +8,7 @@
 import { type Network, type PayChoice, type PaymentOptions, parsePaymentOptions } from "./payments";
 import { type Catalog, parseCatalog } from "./pricing";
 import { parseKeyset, type Keyset, type RedeemRequest, type RenewRequest, type Transport } from "./voucher";
+import { type OpenVpnServer, type OpenVpnSettings, parseOpenVpnServer, parseOpenVpnSession } from "./openvpn";
 import { parseServerSettings, parseWireGuardSettings, type ServerSettings, type WireGuardSettings } from "./wireguard";
 
 export interface Endpoints {
@@ -64,12 +65,14 @@ export interface VpnLocation {
   load: number;
 }
 
-/** POST /functions/v1/connect: a device's session on a shared server. */
+/** POST /functions/v1/connect: a device's session on a shared server, with exactly one of its two settings. */
 export interface DeviceSession {
   expires_at: string;
   renewed: boolean;
   node: { id: string; country_code: string; city: string | null };
-  wireguard: WireGuardSettings;
+  wireguard?: WireGuardSettings;
+  /** Blocked-network mode; on a new token, with the secret this device must keep. */
+  openvpn?: OpenVpnSettings;
 }
 
 /** GET /functions/v1/connect: one of the account's devices, as its servers see it. */
@@ -81,14 +84,14 @@ export interface AccountDevice {
   node: { id: string; country_code: string; city: string | null; online: boolean };
   /** What a saved WireGuard setup must still match; null for OpenVPN. */
   wireguard: ServerSettings | null;
+  /** What a saved blocked-network setup must still match; null for WireGuard. */
+  openvpn: OpenVpnServer | null;
 }
 
-export interface ConnectRequest {
-  device_id: string;
-  protocol: "wireguard";
-  public_key: string;
-  country?: string;
-}
+export type ConnectRequest =
+  | { device_id: string; protocol: "wireguard"; public_key: string; country?: string }
+  /** Without `renew`, the server mints a token and shows its secret once; with it, the same token renews. */
+  | { device_id: string; protocol: "openvpn"; renew?: { username: string; password: string }; country?: string };
 
 /** legal_current(): the version of the terms in force, and the SHA-256 of its two texts. */
 export interface LegalCurrent {
@@ -341,15 +344,20 @@ export function parseLocations(raw: unknown): VpnLocation[] {
   });
 }
 
-export function parseDeviceSession(raw: unknown): DeviceSession {
+/**
+ * A connect answer. An OpenVPN renewal carries no secret, so the token the
+ * device presented is passed in as `held` and kept.
+ */
+export function parseDeviceSession(raw: unknown, held?: { username: string; password: string }): DeviceSession {
   if (typeof raw !== "object" || raw === null) malformed("connection");
   const r = raw as Record<string, unknown>;
   const session = (r.session ?? {}) as Record<string, unknown>;
   const node = (r.node ?? {}) as Record<string, unknown>;
-  const wireguard = parseWireGuardSettings(r.wireguard);
+  const openvpn = session.protocol === "openvpn";
+  const settings = openvpn ? parseOpenVpnSession(r.openvpn, held) : parseWireGuardSettings(r.wireguard);
   const expires = typeof session.expires_at === "string" ? Date.parse(session.expires_at) : NaN;
   if (
-    !wireguard || Number.isNaN(expires) ||
+    !settings || Number.isNaN(expires) ||
     typeof node.id !== "string" || typeof node.country_code !== "string" || !/^[A-Z]{2}$/.test(node.country_code)
   ) {
     malformed("connection");
@@ -358,7 +366,7 @@ export function parseDeviceSession(raw: unknown): DeviceSession {
     expires_at: new Date(expires).toISOString(),
     renewed: session.renewed === true,
     node: { id: node.id, country_code: node.country_code, city: typeof node.city === "string" ? node.city : null },
-    wireguard,
+    ...(openvpn ? { openvpn: settings as OpenVpnSettings } : { wireguard: settings as WireGuardSettings }),
   };
 }
 
@@ -374,11 +382,12 @@ export function parseDevices(raw: unknown): AccountDevice[] {
     const node = (d.node ?? {}) as Record<string, unknown>;
     const protocol = d.protocol === "wireguard" || d.protocol === "openvpn" ? d.protocol : null;
     const wireguard = protocol === "wireguard" ? parseServerSettings(d.wireguard) : null;
+    const openvpn = protocol === "openvpn" ? parseOpenVpnServer(d.openvpn) : null;
     const expires = typeof d.expires_at === "string" ? Date.parse(d.expires_at) : NaN;
     if (
       typeof d.device_id !== "string" || !UUID.test(d.device_id) || !protocol || Number.isNaN(expires) ||
       typeof node.id !== "string" || typeof node.country_code !== "string" || !/^[A-Z]{2}$/.test(node.country_code) ||
-      (protocol === "wireguard" && !wireguard)
+      (protocol === "wireguard" && !wireguard) || (protocol === "openvpn" && !openvpn)
     ) {
       return [];
     }
@@ -393,6 +402,7 @@ export function parseDevices(raw: unknown): AccountDevice[] {
         online: node.online === true,
       },
       wireguard,
+      openvpn,
     }];
   });
 }
@@ -522,7 +532,8 @@ export function createApi(endpoints: Endpoints, fetchImpl: typeof fetch = (input
 
     /** POST connect: a new session for this device (until the plan ends), or a renewal when the key is the same. */
     async connect(accessToken: string, body: ConnectRequest): Promise<DeviceSession> {
-      return parseDeviceSession(await call(`${endpoints.supabaseUrl}/functions/v1/connect`, signedIn(accessToken, "POST", body)));
+      const held = body.protocol === "openvpn" ? body.renew : undefined;
+      return parseDeviceSession(await call(`${endpoints.supabaseUrl}/functions/v1/connect`, signedIn(accessToken, "POST", body)), held);
     },
 
     /** DELETE connect: ends the device's session; its server drops it within a sync. */

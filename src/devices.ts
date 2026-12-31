@@ -6,15 +6,16 @@
 import { useEffect } from "react";
 import type { GoTrueClient as AuthClient } from "@supabase/auth-js";
 import type { IconName } from "./components/Icon";
-import { type AccountDevice, type Api, ApiError } from "./lib/api";
+import { type AccountDevice, type Api, ApiError, type ConnectRequest } from "./lib/api";
 import { countryName } from "./lib/format";
-import { applySession, deviceStatus, type Platform, type StoredDevice } from "./lib/wallet";
+import { applySession, deviceStatus, isSetUp, type Platform, type StoredDevice } from "./lib/wallet";
 import { type DnsFilter, generateKeyPair, supportsX25519 } from "./lib/wireguard";
 import { accessToken, describeError, FriendlyError, type Plan, useApp, wallet } from "./services";
 
+/** Each platform's apps and steps: `steps` for WireGuard, `openvpnSteps` for blocked-network mode. */
 export const PLATFORM_INFO: Record<
   Platform,
-  { label: string; name: string; icon: IconName; phone: boolean; steps: string[] }
+  { label: string; name: string; icon: IconName; phone: boolean; steps: string[]; openvpnSteps: string[] }
 > = {
   iphone: {
     label: "iPhone or iPad",
@@ -25,6 +26,11 @@ export const PLATFORM_INFO: Record<
       "Install WireGuard from the App Store.",
       "Open it, tap +, then choose “Create from QR code”.",
       "Scan the code and switch the tunnel on.",
+    ],
+    openvpnSteps: [
+      "Install OpenVPN Connect from the App Store.",
+      "Download the file, tap it in your downloads, then share it to OpenVPN.",
+      "Tap Add, then switch the connection on.",
     ],
   },
   android: {
@@ -37,6 +43,11 @@ export const PLATFORM_INFO: Record<
       "Open it, tap +, then choose “Scan from QR code”.",
       "Scan the code and switch the tunnel on.",
     ],
+    openvpnSteps: [
+      "Install OpenVPN Connect from Google Play.",
+      "Download the file. In OpenVPN Connect, tap +, then Upload file, and choose it.",
+      "Tap Connect.",
+    ],
   },
   mac: {
     label: "Mac",
@@ -47,6 +58,11 @@ export const PLATFORM_INFO: Record<
       "Install WireGuard from the Mac App Store.",
       "Click “Import tunnel(s) from file” and choose the file you downloaded.",
       "Click Activate.",
+    ],
+    openvpnSteps: [
+      "Install OpenVPN Connect from openvpn.net.",
+      "Drag the file you downloaded into OpenVPN Connect.",
+      "Click Connect.",
     ],
   },
   windows: {
@@ -59,6 +75,11 @@ export const PLATFORM_INFO: Record<
       "Click “Import tunnel(s) from file” and choose the file you downloaded.",
       "Click Activate.",
     ],
+    openvpnSteps: [
+      "Install OpenVPN Connect from openvpn.net.",
+      "Drag the file you downloaded into OpenVPN Connect.",
+      "Click Connect.",
+    ],
   },
   linux: {
     label: "Linux",
@@ -70,8 +91,25 @@ export const PLATFORM_INFO: Record<
       "Run sudo wg-quick up with the path to the file you downloaded.",
       "Run sudo wg-quick down with the same path to disconnect.",
     ],
+    openvpnSteps: [
+      "Install OpenVPN 2.7 or later with your package manager. It needs OpenSSL 3.5 or later, as on Ubuntu 26.04. Debian 13 has OpenVPN 2.6, which can't keep your DNS lookups inside the VPN, so get 2.7 from OpenVPN's own package repository.",
+      "Run sudo openvpn --dns-updown force --config with the path to the file you downloaded. The --dns-updown force part keeps your DNS lookups inside the VPN while it's connected. While it reconnects, OpenVPN hands DNS back to your computer, so lookups can go to your network's own DNS until it's connected again.",
+      "Press Ctrl+C in that window to disconnect.",
+    ],
   },
 };
+
+export type Connection = "wireguard" | "openvpn";
+
+/** How a new device connects, for the customer. WireGuard unless a network blocks it. */
+export const CONNECTION_CHOICES: { connection: Connection; label: string; text: string }[] = [
+  { connection: "wireguard", label: "Standard", text: "WireGuard: fast and light, for most networks." },
+  {
+    connection: "openvpn",
+    label: "Blocked-network mode",
+    text: "For networks that block VPNs, like some offices, schools and hotels. Slower, and it uses the OpenVPN Connect app.",
+  },
+];
 
 /**
  * What a new device's DNS can block, for the customer. Shield is the default:
@@ -118,7 +156,7 @@ export function setDeviceFilter(device: StoredDevice, filter: DnsFilter | null):
     ...w,
     devices: w.devices.map((d) => {
       if (d.id !== device.id) return d;
-      const next: StoredDevice = { ...d, ...(d.wireguard && { config_changed: true }) };
+      const next: StoredDevice = { ...d, ...(isSetUp(d) && { config_changed: true }) };
       if (filter) next.filter = filter;
       else delete next.filter;
       return next;
@@ -127,7 +165,7 @@ export function setDeviceFilter(device: StoredDevice, filter: DnsFilter | null):
 }
 
 export function isActive(d: StoredDevice, now = Date.now()): boolean {
-  return !!d.wireguard && !!d.expires_at && Date.parse(d.expires_at) > now;
+  return isSetUp(d) && !!d.expires_at && Date.parse(d.expires_at) > now;
 }
 
 /**
@@ -142,7 +180,7 @@ export function isWorking(d: StoredDevice, listed: AccountDevice[] | null): bool
 }
 
 /** Why a device couldn't be added or renewed, for the customer. */
-export function deviceError(e: unknown, country?: string | null): string {
+export function deviceError(e: unknown, country?: string | null, connection: Connection = "wireguard"): string {
   if (e instanceof ApiError) {
     switch (e.code) {
       case "subscription_required":
@@ -150,6 +188,11 @@ export function deviceError(e: unknown, country?: string | null): string {
       case "device_limit":
         return "You've reached your plan's device limit. Remove a device you no longer use, then try again.";
       case "no_node_available":
+        if (connection === "openvpn") {
+          return country
+            ? `No servers in ${countryName(country)} take blocked-network connections right now. Try another location, or let us pick the fastest.`
+            : "No servers take blocked-network connections right now. Please try again in a few minutes.";
+        }
         return country
           ? `No servers are available in ${countryName(country)} right now. Try another location, or let us pick the fastest.`
           : "No servers are available right now. Please try again in a few minutes.";
@@ -158,6 +201,14 @@ export function deviceError(e: unknown, country?: string | null): string {
     }
   }
   return describeError(e);
+}
+
+/**
+ * Refused outright, so the device never got a session and shouldn't linger:
+ * a 4xx, or no server where it asked (choosing another place makes a new one).
+ */
+function refusedOutright(e: unknown): boolean {
+  return e instanceof ApiError && ((e.status >= 400 && e.status < 500) || e.code === "no_node_available");
 }
 
 function save(device: StoredDevice): void {
@@ -169,8 +220,15 @@ function save(device: StoredDevice): void {
   }));
 }
 
-function connectBody(d: StoredDevice) {
-  return { device_id: d.id, protocol: "wireguard" as const, public_key: d.public_key, ...(d.country && { country: d.country }) };
+function connectBody(d: StoredDevice): ConnectRequest {
+  const where = d.country ? { country: d.country } : {};
+  if (d.protocol === "openvpn") {
+    // The token it holds renews; without one (its first answer was lost), a new one is minted.
+    const held = d.openvpn && { username: d.openvpn.username, password: d.openvpn.password };
+    return { device_id: d.id, protocol: "openvpn", ...(held && { renew: held }), ...where };
+  }
+  if (!d.public_key) throw new Error("this device has no key");
+  return { device_id: d.id, protocol: "wireguard", public_key: d.public_key, ...where };
 }
 
 /**
@@ -180,9 +238,10 @@ function connectBody(d: StoredDevice) {
 export async function addDevice(
   api: Api,
   auth: AuthClient,
-  input: { name: string; platform: Platform; country: string | null; filter: DnsFilter | null },
+  input: { name: string; platform: Platform; country: string | null; filter: DnsFilter | null; connection: Connection },
   setPlan: (p: Plan) => void,
 ): Promise<StoredDevice> {
+  if (input.connection === "openvpn") return addOpenVpnDevice(api, auth, input, setPlan);
   if (!(await supportsX25519())) {
     throw new FriendlyError(
       "Your browser can't create the secure keys we need. Please update it, or use a recent Chrome, Edge, Firefox or Safari.",
@@ -219,10 +278,43 @@ export async function addDevice(
     return device;
   } catch (e) {
     if (e instanceof ApiError && e.code === "subscription_required") setPlan("none");
-    // Refused outright: the device never got a session, so it shouldn't linger.
-    if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
-      wallet.update((w) => ({ ...w, devices: w.devices.filter((d) => d.id !== device.id) }));
-    }
+    if (refusedOutright(e)) wallet.update((w) => ({ ...w, devices: w.devices.filter((d) => d.id !== device.id) }));
+    throw e;
+  }
+}
+
+/**
+ * Adds a blocked-network device. No keys are made here: the server mints the
+ * device's token and shows its secret once, which is saved with the device
+ * at once. A lost answer only means a new token on the next try, replacing
+ * the session the lost one opened (the device id is the same).
+ */
+async function addOpenVpnDevice(
+  api: Api,
+  auth: AuthClient,
+  input: { name: string; platform: Platform; country: string | null; filter: DnsFilter | null },
+  setPlan: (p: Plan) => void,
+): Promise<StoredDevice> {
+  const token = await accessToken(auth);
+  let device: StoredDevice = {
+    id: crypto.randomUUID(),
+    name: input.name.trim().slice(0, 60) || PLATFORM_INFO[input.platform].name,
+    platform: input.platform,
+    protocol: "openvpn",
+    country: input.country,
+    created_at: Date.now(),
+    ...(input.filter && { filter: input.filter }),
+  };
+  save(device);
+  try {
+    const session = await api.connect(token, connectBody(device));
+    setPlan("active");
+    device = applySession(device, session);
+    save(device);
+    return device;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "subscription_required") setPlan("none");
+    if (refusedOutright(e)) wallet.update((w) => ({ ...w, devices: w.devices.filter((d) => d.id !== device.id) }));
     throw e;
   }
 }
@@ -273,7 +365,7 @@ export async function reconcileDevices(
     ...w,
     devices: w.devices.map((d) => {
       const s = listed.find((x) => x.device_id === d.id);
-      return s && d.wireguard && s.expires_at !== d.expires_at ? { ...d, expires_at: s.expires_at } : d;
+      return s && isSetUp(d) && s.expires_at !== d.expires_at ? { ...d, expires_at: s.expires_at } : d;
     }),
   }));
   for (const d of wallet.get().devices) {
