@@ -1,0 +1,15 @@
+# Response headers for Cloudflare Pages, which reads this file from the build output (Vite copies
+# public/ into dist/ and dist-admin/) and doesn't serve it. Each page carries its own
+# Content-Security-Policy (vite.csp.ts); these are the protections a page can't give itself.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Strict-Transport-Security: max-age=63072000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()
+
+# Vite names these files after their content, so a file at a given name never changes.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

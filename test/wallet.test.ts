@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+import type { AccountDevice, ExitView } from "../src/lib/api";
+import {
+  applySession,
+  applyStatus,
+  backupJson,
+  createWalletStore,
+  deviceStatus,
+  mergeWallets,
+  readBackup,
+  readWallet,
+  type StoredDevice,
+  type StoredExit,
+  type StoredVoucher,
+  type Wallet,
+} from "../src/lib/wallet";
+
+const KEY_A = "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=";
+const KEY_B = "TkarxaUqeD/7mTiugZjgYLM+xwO/Ghm8/9PsGKXXewI=";
+const SERVER = "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=";
+const PSK = "W7uMzZ6Z9OBqvTxObD2O3K/ilO0yldnn3l4R7YgTz9w=";
+
+const voucher: StoredVoucher = {
+  id: "v1",
+  kid: "pip30-a",
+  product: "private_ip_30d",
+  days: 30,
+  redeem_until: "2099-12-31",
+  voucher: "AAAA",
+  signature: "BBBB",
+  obtained_at: 1,
+};
+
+const exit: StoredExit = {
+  id: "e1",
+  claim: "C".repeat(43),
+  country: "GB",
+  transport: "wireguard",
+  private_key: KEY_A,
+  public_key: KEY_B,
+  valid_until: "2026-12-06",
+  redeemed_at: 2,
+  status: "pending",
+};
+
+const device: StoredDevice = {
+  id: "0b6c1a5e-1f6e-4c1b-9b1e-5c2f0b3d4e5f",
+  name: "My iPhone",
+  platform: "iphone",
+  private_key: KEY_A,
+  public_key: KEY_B,
+  country: "GB",
+  created_at: 3,
+};
+
+function memoryStorage(failWrites = false): Storage {
+  const data = new Map<string, string>();
+  return {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (k) => data.get(k) ?? null,
+    key: (i) => [...data.keys()][i] ?? null,
+    removeItem: (k) => void data.delete(k),
+    setItem: (k, v) => {
+      if (failWrites) throw new DOMException("quota", "QuotaExceededError");
+      data.set(k, v);
+    },
+  };
+}
+
+describe("the wallet", () => {
+  it("writes every change through before returning, and reloads it", () => {
+    const storage = memoryStorage();
+    const store = createWalletStore(storage);
+    let notified = 0;
+    store.subscribe(() => notified++);
+    const attempt = { country: "GB", transport: "wireguard" as const, private_key: KEY_A, public_key: KEY_B, started_at: 3 };
+    store.update((w) => ({ ...w, vouchers: [{ ...voucher, attempt }] }));
+    // Already on "disk" when update() returns: the key survives a crash mid-redemption.
+    expect(JSON.parse(storage.getItem(store.storageKey)!).vouchers[0].attempt.private_key).toBe(KEY_A);
+    expect(createWalletStore(storage).get().vouchers[0]).toEqual({ ...voucher, attempt });
+    expect(notified).toBe(1);
+    expect(store.isPersistent()).toBe(true);
+  });
+
+  it("keeps working in memory when the browser refuses storage, and says so", () => {
+    const store = createWalletStore(memoryStorage(true));
+    store.update((w) => ({ ...w, exits: [exit] }));
+    expect(store.get().exits).toHaveLength(1);
+    expect(store.isPersistent()).toBe(false);
+    expect(createWalletStore(null).isPersistent()).toBe(false);
+  });
+
+  it("drops entries that are not what the app wrote", () => {
+    const w = readWallet({
+      vouchers: [voucher, { ...voucher, kid: "BAD" }, { ...voucher, signature: "not base64url!" }, 5],
+      exits: [exit, { ...exit, claim: "short" }, { ...exit, private_key: "x" }, { ...exit, country: "gb" }],
+      devices: [device, { ...device, id: "not-a-uuid" }, { ...device, platform: "toaster" }, { ...device, public_key: "x" }],
+    });
+    expect(w.vouchers).toEqual([voucher]);
+    expect(w.exits).toEqual([exit]);
+    expect(w.devices).toEqual([device]);
+    expect(readWallet("junk")).toEqual({ vouchers: [], exits: [], devices: [] });
+  });
+});
+
+describe("backups", () => {
+  it("round-trip everything needed to use an exit", () => {
+    const wallet: Wallet = {
+      vouchers: [voucher],
+      exits: [{ ...exit, status: "ready", wireguard: { endpoint: "203.0.113.10:51820", server_public_key: SERVER, preshared_key: PSK, address: "10.9.0.2/32", dns: "10.9.0.1" } }],
+      devices: [{ ...device, node_country: "GB", node_city: "London", expires_at: "2026-11-07T00:00:00.000Z", wireguard: { endpoint: "198.51.100.12:51820", server_public_key: SERVER, preshared_key: PSK, address: "10.64.3.9/32", dns: "10.64.0.1" } }],
+    };
+    const text = backupJson(wallet, new Date("2026-11-06T12:00:00Z"));
+    expect(JSON.parse(text)).toMatchObject({ format: "volatile-vpn-backup-v1", created_on: "2026-11-06" });
+    expect(readBackup(text)).toEqual(wallet);
+  });
+
+  it("merge without duplicates or replacements", () => {
+    const current: Wallet = { vouchers: [voucher], exits: [exit], devices: [device] };
+    const other = { ...device, id: "1c7d2b6f-2a7f-4d2c-8c2f-6d3a1c4e5f60", name: "My Mac", platform: "mac" as const };
+    const incoming: Wallet = {
+      vouchers: [{ ...voucher, id: "other-id" }, { ...voucher, id: "v2", signature: "CCCC" }],
+      exits: [{ ...exit, status: "ready" }, { ...exit, id: "e2", claim: "D".repeat(43) }],
+      devices: [{ ...device, name: "Renamed" }, other],
+    };
+    const { wallet, added } = mergeWallets(current, incoming);
+    expect(added).toBe(3);
+    expect(wallet.devices.map((d) => d.name)).toEqual(["My iPhone", "My Mac"]);
+    expect(wallet.vouchers.map((v) => v.id)).toEqual(["v1", "v2"]);
+    expect(wallet.exits.map((e) => [e.id, e.status])).toEqual([["e1", "pending"], ["e2", "pending"]]);
+  });
+
+  it("refuse files that are not backups", () => {
+    expect(() => readBackup("{}")).toThrow(/not a Volatile VPN backup/);
+    expect(() => readBackup("not json")).toThrow(/not a Volatile VPN backup/);
+  });
+});
+
+describe("status updates", () => {
+  const settings = { endpoint: "203.0.113.10:51820", server_public_key: SERVER, preshared_key: PSK, address: "10.9.0.2/32", dns: "10.9.0.1" };
+  const view = (status: ExitView["status"], wg = settings): ExitView => ({
+    status,
+    country_code: "GB",
+    transport: "wireguard",
+    valid_until: "2026-12-06",
+    wireguard: status === "ready" ? wg : null,
+  });
+
+  it("store the ready settings, keep them through a rebuild, and flag new keys", () => {
+    const ready = applyStatus(exit, view("ready"), 10);
+    expect(ready).toMatchObject({ status: "ready", wireguard: settings, checked_at: 10 });
+    expect(ready.config_changed).toBeUndefined();
+    const rebuilding = applyStatus(ready, view("provisioning"), 11);
+    expect(rebuilding).toMatchObject({ status: "provisioning", wireguard: settings });
+    const rebuilt = applyStatus(rebuilding, view("ready", { ...settings, server_public_key: KEY_B, preshared_key: KEY_A }), 12);
+    expect(rebuilt.config_changed).toBe(true);
+    expect(rebuilt.wireguard?.server_public_key).toBe(KEY_B);
+  });
+});
+
+describe("devices", () => {
+  const settings = { endpoint: "198.51.100.12:51820", server_public_key: SERVER, preshared_key: PSK, address: "10.64.3.9/32", dns: "10.64.0.1" };
+  const session = (wg = settings) => ({
+    expires_at: "2026-11-07T00:00:00.000Z",
+    renewed: false,
+    node: { id: "gb-2", country_code: "GB", city: "London" },
+    wireguard: wg,
+  });
+
+  it("take a session's server and settings, and flag a new server or new keys", () => {
+    const first = applySession(device, session());
+    expect(first).toMatchObject({ node_country: "GB", node_city: "London", wireguard: settings });
+    expect(first.config_changed).toBeUndefined();
+    expect(applySession(first, session()).config_changed).toBeUndefined();
+    expect(applySession(first, session({ ...settings, address: "10.64.9.9/32" })).config_changed).toBe(true);
+    expect(applySession(first, session({ ...settings, server_public_key: KEY_A })).config_changed).toBe(true);
+  });
+
+  it("stand with their server as the account's device list shows it", () => {
+    const set = applySession(device, session());
+    const listed = (over: Partial<AccountDevice> = {}): AccountDevice[] => [{
+      device_id: device.id,
+      protocol: "wireguard",
+      expires_at: "2027-01-29T00:00:00.000Z",
+      node: { id: "gb-2", country_code: "GB", city: "London", online: true },
+      wireguard: { endpoint: settings.endpoint, server_public_key: SERVER, address: settings.address },
+      ...over,
+    }];
+    expect(deviceStatus(set, listed())).toBe("ok");
+    // The server restarted with a new key, or the device holds an old address: it needs the new setup.
+    expect(deviceStatus(set, listed({ wireguard: { endpoint: settings.endpoint, server_public_key: KEY_A, address: settings.address } })))
+      .toBe("changed");
+    expect(deviceStatus(set, listed({ wireguard: { endpoint: settings.endpoint, server_public_key: SERVER, address: "10.64.9.9/32" } })))
+      .toBe("changed");
+    expect(deviceStatus(set, listed({ node: { id: "gb-2", country_code: "GB", city: "London", online: false } }))).toBe("offline");
+    // Gone from the account: its plan ended, or it was removed elsewhere.
+    expect(deviceStatus(set, [])).toBe("ended");
+    expect(deviceStatus(set, listed({ device_id: crypto.randomUUID() }))).toBe("ended");
+    // Without the list, or before its setup finished, there's nothing to compare.
+    expect(deviceStatus(set, null)).toBe("unknown");
+    expect(deviceStatus(device, listed())).toBe("unknown");
+  });
+});
