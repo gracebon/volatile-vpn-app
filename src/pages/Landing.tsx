@@ -4,7 +4,7 @@ import { OPEN_CHAT } from "../components/SupportChat";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { byName, countryName, flag } from "../lib/format";
 import { saveCart } from "../lib/cart";
-import { addonFor, addonPeriod, defaultPlan, every, money, perMonth, savingPercent } from "../lib/pricing";
+import { addonFor, addonPeriod, defaultPlan, forTerm, money, perMonth, savingPercent } from "../lib/pricing";
 import { useApp } from "../services";
 import { SiteFooter } from "./Legal";
 
@@ -105,6 +105,10 @@ const faq = (devices: number | null) => [
   {
     q: "Can I get my money back?",
     a: "Within 14 days of paying, ask from your account page and we'll refund the part you haven't used: your plan's remaining days, and any Dedicated IP credit still in your account. If our service is down for a long time because of us, we add the lost days to your plan.",
+  },
+  {
+    q: "Does my plan renew automatically?",
+    a: "No. Every plan is paid once and simply ends when its time is up. Nothing is charged again unless you choose to buy more time, at the same price.",
   },
   {
     q: "Will the price go up after the first year?",
@@ -315,8 +319,8 @@ export function Landing() {
             <div className="section-head">
               <h2 className="section-title">Simple pricing</h2>
               <p className="section-lead">
-                One plan with every feature. Pay monthly, or pay for longer and save. These are our regular prices, not a
-                first-year discount.
+                One plan with every feature. Pay for a month, or for longer and save. Every plan is paid once and never
+                renews on its own, and these are our regular prices, not a first-year discount.
               </p>
             </div>
             {catalog ? (
@@ -335,8 +339,8 @@ export function Landing() {
                           <p className="plan-price">
                             {money(perMonth(p), catalog.currency)} <span>per month</span>
                           </p>
-                          <p className="plan-billed">
-                            {p.months === 1 ? "Billed every month" : `${money(p.amount, catalog.currency)} billed ${every(p.months)}`}
+                          <p className="plan-paid">
+                            {money(p.amount, catalog.currency)} paid once {forTerm(p.months)}
                           </p>
                         </div>
                         <ul className="check-list">

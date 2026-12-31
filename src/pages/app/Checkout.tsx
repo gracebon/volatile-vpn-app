@@ -12,7 +12,6 @@ import {
   addonFor,
   addonPeriod,
   type Catalog,
-  every,
   money,
   NO_PLAN,
   type Order,
@@ -259,8 +258,8 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
                         <span className="plan-option-text">
                           <strong>{p.name}</strong>
                           <small>
-                            {money(p.amount, cur)} {every(p.months)}
-                            {hasPlan ? ", added to your current plan" : ""}
+                            {money(p.amount, cur)}
+                            {hasPlan ? ", added to your current plan" : ", paid once"}
                           </small>
                         </span>
                         <span className="plan-option-price">
@@ -431,7 +430,7 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
             </ul>
             {q.savings > 0 && (
               <p className="summary-saving">
-                <Icon name="check" size={16} /> You save {money(q.savings, cur)} compared with paying monthly
+                <Icon name="check" size={16} /> You save {money(q.savings, cur)} compared with buying a month at a time
               </p>
             )}
             <div className="summary-total">
@@ -458,7 +457,8 @@ function CheckoutFlow({ catalog, withDedicatedIp }: { catalog: Catalog; withDedi
             <p className="summary-note">
               <Icon name="shieldCheck" size={16} />
               <span>
-                Unused days refundable for 14 days. Prices in US dollars, VAT included. By paying, you agree to{" "}
+                Paid once, never renews on its own. Unused days refundable for 14 days. Prices in US dollars, VAT
+                included. By paying, you agree to{" "}
                 <TermsLinks />.
               </span>
             </p>
@@ -500,6 +500,9 @@ function Included({ plan }: { plan: Product }) {
             <Icon name="check" size={18} /> {f}
           </li>
         ))}
+        <li>
+          <Icon name="check" size={18} /> Paid once: it never renews on its own
+        </li>
         <li>
           <Icon name="check" size={18} /> Unused days refundable for 14 days
         </li>

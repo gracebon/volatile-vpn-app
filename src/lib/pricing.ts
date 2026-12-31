@@ -143,16 +143,19 @@ export interface Quote {
   lines: Line[];
   /** Due today. */
   total: number;
-  /** What the plan saves against paying monthly for the same months, if anything. */
+  /** What the plan saves against buying the same months one at a time, if anything. */
   savings: number;
   currency: string;
 }
 
-/** "every month", "every year", "every 2 years", "every 6 months". */
-export function every(months: number): string {
-  if (months === 1) return "every month";
-  if (months % 12 === 0) return months === 12 ? "every year" : `every ${months / 12} years`;
-  return `every ${months} months`;
+/**
+ * "for a month", "for a year", "for 2 years", "for 6 months": what one payment
+ * buys. Plans never renew on their own, so prices never say "every".
+ */
+export function forTerm(months: number): string {
+  if (months === 1) return "for a month";
+  if (months % 12 === 0) return months === 12 ? "for a year" : `for ${months / 12} years`;
+  return `for ${months} months`;
 }
 
 /** "1 month", "1 year", "2 years", "6 months": how long something lasts. */
@@ -180,7 +183,7 @@ export function savingPercent(catalog: Catalog, p: Product): number {
 export function quote(catalog: Catalog, order: Order): Quote {
   const plan = orderPlan(catalog, order);
   const lines: Line[] = plan
-    ? [{ label: `Volatile VPN, ${plan.name}`, detail: `Billed ${every(plan.months)}`, amount: plan.amount }]
+    ? [{ label: `Volatile VPN, ${plan.name}`, detail: "Paid once, never renews on its own", amount: plan.amount }]
     : [];
   const addon = order.dedicatedIp ? addonFor(catalog, plan) : null;
   if (addon) {
