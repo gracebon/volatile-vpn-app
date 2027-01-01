@@ -9,6 +9,7 @@
 import type { AccountDevice, DeviceSession, ExitStatus, ExitView } from "./api";
 import { type OpenVpnSettings, readOpenVpnSettings, sameServer } from "./openvpn";
 import type { Transport, Voucher } from "./voucher";
+import { DIRECT, isWayInChoice, parseRelay, type Relay } from "./wayIn";
 import { type DnsFilter, isDnsFilter, isTunnelMtu, WG_KEY, type WireGuardSettings } from "./wireguard";
 
 export interface RedemptionAttempt {
@@ -53,6 +54,12 @@ export interface StoredExit {
   delivered?: boolean;
   /** The device it's on, as chosen for its kill switch and split tunnelling steps. */
   platform?: Platform;
+  /** The shared servers it can be reached through, as last seen. */
+  relay?: Relay;
+  /** Its way in: "direct", a shared server, or unset for the best shared server. */
+  way_in?: string;
+  /** The endpoint of the setup the device last took, to tell when the way in changed. */
+  delivered_endpoint?: string;
 }
 
 export const PLATFORMS = ["iphone", "android", "mac", "windows", "linux"] as const;
@@ -119,6 +126,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const CLAIM = /^[A-Za-z0-9_-]{43}$/;
 const COUNTRY = /^[A-Z]{2}$/;
 const TRANSPORT = /^(wireguard|openvpn-udp|openvpn-tcp)$/;
+const ENDPOINT = /^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/;
 
 function readVoucher(v: unknown): StoredVoucher | null {
   if (!isRecord(v)) return null;
@@ -163,6 +171,7 @@ function readExit(e: unknown): StoredExit | null {
     return null;
   }
   const wireguard = readSettings(e.wireguard);
+  const relay = parseRelay(e.relay);
   const status = str(e.status, /^(pending|provisioning|ready|failed|expired|suspended)$/) ? e.status as ExitStatus : "pending";
   return {
     id: typeof e.id === "string" ? e.id : newId(),
@@ -181,6 +190,9 @@ function readExit(e: unknown): StoredExit | null {
     ...(e.filter_changed === true && { filter_changed: true }),
     ...(e.delivered === true && { delivered: true }),
     ...(isPlatform(e.platform) && { platform: e.platform }),
+    ...(relay && { relay }),
+    ...(isWayInChoice(e.way_in) && { way_in: e.way_in }),
+    ...(str(e.delivered_endpoint, ENDPOINT) && { delivered_endpoint: e.delivered_endpoint }),
   };
 }
 
@@ -191,13 +203,23 @@ export function applyStatus(e: StoredExit, view: ExitView, now = Date.now()): St
   const changed = !!next && !!old &&
     (old.server_public_key !== next.server_public_key || old.preshared_key !== next.preshared_key ||
       old.endpoint !== next.endpoint);
+  // A ready answer says which shared servers can take it now; while it's
+  // rebuilt, the last ones seen stay.
+  const { relay: _seen, ...rest } = e;
+  const relay = view.status === "ready" ? view.relay ?? undefined : e.relay;
+  // Saved before ways in existed: its device took the direct setup, which it keeps until the customer chooses.
+  const legacy = e.delivered && e.delivered_endpoint === undefined && old
+    ? { way_in: e.way_in ?? DIRECT, delivered_endpoint: old.endpoint }
+    : {};
   return {
-    ...e,
+    ...rest,
+    ...legacy,
     status: view.status,
     valid_until: view.valid_until,
     checked_at: now,
     ...(next && { wireguard: next }),
     ...(changed && { config_changed: true }),
+    ...(relay && { relay }),
   };
 }
 

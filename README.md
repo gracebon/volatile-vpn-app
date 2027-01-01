@@ -11,6 +11,7 @@ with your keys, your vouchers and your data, and confirm that the live site runs
 | Your devices' keys are made in your browser, and only the public half is sent to us. | `src/lib/wireguard.ts` makes them. `src/lib/api.ts` holds every request the app sends. |
 | You can have an account without an email. | `src/lib/accountKey.ts` |
 | A Dedicated IP is activated with a voucher we can't link to your account. | `src/lib/voucher.ts` blinds each voucher in your browser before our server signs it ([RFC 9474](https://www.rfc-editor.org/rfc/rfc9474)), so the server never sees the voucher it signs. |
+| By default, a Dedicated IP's device connects through a shared server, so your internet provider doesn't see you connect to the address that's yours alone. | `src/lib/wayIn.ts` picks the setup's endpoint: a shared server's address unless you choose Direct. The shared server passes the connection on still encrypted, and holds no key for it. |
 | Plan vouchers keep a payment apart from the account that uses it. | `src/lib/planVouchers.ts` pays from a separate account your browser makes, and its vouchers are blinded the same way. |
 | Vouchers, Dedicated IP access, and your devices' names and private keys stay on your device. | `src/lib/wallet.ts` keeps them in your browser, and in a backup file only you download. |
 | Your browser loads only this site's own files, fonts included, and talks only to our API: no font services, analytics or trackers. | `vite.csp.ts` sets the page policy that allows nothing else; `test/display.test.ts` checks the fonts. |

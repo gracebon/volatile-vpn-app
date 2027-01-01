@@ -124,7 +124,12 @@ export function faqGroups(devices: number | null): FaqGroup[] {
         {
           id: "dedicated-ip",
           q: "How is your Dedicated IP different?",
-          a: "Most VPNs give you an address on a server you share with other customers, and tie it to your account or email. Ours is a whole server that only you use, for 30 days at a time. You activate it with a voucher our server signs without seeing, so we can't link it to your account, even if we're asked to. One limit: because only you use it, your internet provider can see that you connect to that address, as with any VPN server, and could tell someone who asks them.",
+          a: "Most VPNs give you an address on a server you share with other customers, and tie it to your account or email. Ours is a whole server that only you use, for 30 days at a time. You activate it with a voucher our server signs without seeing, so we can't link it to your account, even if we're asked to. Your devices come in through one of our shared servers, so your internet provider never sees you connect to the address that's yours alone.",
+        },
+        {
+          id: "dedicated-way-in",
+          q: "What is a Dedicated IP's way in?",
+          a: "The address your Dedicated IP's setup connects to. Websites see your Dedicated IP, and if your device connected to it directly, your internet provider would see you connect to that same address, which only you use, and could tell someone who asks them. So by default your setup connects to one of our shared servers, used by many people, which passes your connection on to your Dedicated IP still encrypted: that server can't read it and holds no key for it. Choose Direct for the shortest path, or if no shared server is available. One limit: the shared server's host could match the times you connect with the times your Dedicated IP is used. Changing the way in means setting your device up again.",
         },
         {
           id: "dedicated-required",
@@ -178,6 +183,7 @@ export type HelpTopic =
   | "newSetup"
   | "killSwitch"
   | "dedicatedIp"
+  | "wayIn"
   | "voucher"
   | "planVoucher"
   | "accountKey"
@@ -222,6 +228,11 @@ export const HELP: Record<HelpTopic, { term: string; tip: string; faq: string }>
     term: "a Dedicated IP",
     tip: "A whole server with an address only you use, 30 days at a time. You activate it with a voucher we can't link to your account.",
     faq: "dedicated-ip",
+  },
+  wayIn: {
+    term: "the way in",
+    tip: "Where your setup connects. Through a shared server, your internet provider sees an address used by many people instead of your Dedicated IP. Direct is the shortest path.",
+    faq: "dedicated-way-in",
   },
   voucher: {
     term: "a voucher",

@@ -5,6 +5,7 @@ import { Blocking } from "../../components/Blocking";
 import { DeviceGuide } from "../../components/DeviceGuide";
 import { Icon } from "../../components/Icon";
 import { QrCode } from "../../components/QrCode";
+import { WayInChoice, wayInPlace } from "../../components/WayInChoice";
 import { Badge, Card, Flag, Notice, PageHeader, Place, Spinner } from "../../components/ui";
 import { type Api, ApiError, type ExitStatus, type ExitView } from "../../lib/api";
 import { GUIDE_TITLE, guessPlatform } from "../../lib/deviceGuides";
@@ -23,6 +24,7 @@ import {
 } from "../../lib/voucher";
 import { DEFAULT_FILTER, filterName } from "../../devices";
 import { applyStatus, newId, type Platform, type StoredExit, type StoredVoucher } from "../../lib/wallet";
+import { DIRECT, exitRoute } from "../../lib/wayIn";
 import { configFileName, type DnsFilter, generateKeyPair, renderConfig, supportsX25519 } from "../../lib/wireguard";
 import { accessToken, describeError, FriendlyError, keepVoucher, useApp, useWallet, wallet } from "../../services";
 import { TermsCheckbox } from "../../components/Terms";
@@ -578,7 +580,13 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
   // it, kept with it (and in backups), or until then the device this browser is on.
   const [guessed] = useState(() => guessPlatform(navigator.userAgent, navigator.maxTouchPoints));
   const platform = exit.platform ?? guessed;
-  const config = exit.status === "ready" && exit.wireguard ? renderConfig(exit.private_key, exit.wireguard, exit.filter) : null;
+  // Where the setup connects: through a shared server unless the customer chose direct.
+  const route = exit.status === "ready" && exit.wireguard ? exitRoute(exit.wireguard.endpoint, exit.relay, exit.way_in) : null;
+  const config = route && exit.wireguard
+    ? renderConfig(exit.private_key, { ...exit.wireguard, endpoint: route.endpoint }, exit.filter)
+    : null;
+  // The device took a setup with another way in (chosen here, or its shared server went away).
+  const moved = !!route && !!exit.delivered && !!exit.delivered_endpoint && exit.delivered_endpoint !== route.endpoint;
   const fileName = configFileName(exit.country, n);
   const rebuilt = exit.status === "provisioning" && !!exit.wireguard;
   const label = EXIT_LABELS[exit.status];
@@ -586,12 +594,20 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
 
   const change = (f: (e: StoredExit) => StoredExit) =>
     wallet.update((w) => ({ ...w, exits: w.exits.map((e) => (e.id === exit.id ? f(e) : e)) }));
+  // The first time a setup is shown or downloaded, it counts as the device's.
   const delivered = () => {
-    if (!exit.delivered) change((e) => ({ ...e, delivered: true }));
+    if (!exit.delivered) change((e) => ({ ...e, delivered: true, ...(route && { delivered_endpoint: route.endpoint }) }));
   };
   // Only the customer knows when the device has its new setup, so the
   // reminder stays until they say so: opening or downloading isn't enough.
-  const setUpAgain = () => change(({ config_changed: _c, filter_changed: _f, ...e }) => ({ ...e, delivered: true }));
+  const setUpAgain = () =>
+    change(({ config_changed: _c, filter_changed: _f, ...e }) => ({
+      ...e,
+      delivered: true,
+      ...(route && { delivered_endpoint: route.endpoint }),
+    }));
+  const chooseWayIn = (choice: string | undefined) =>
+    change(({ way_in: _old, ...e }) => ({ ...e, ...(choice && { way_in: choice }) }));
   const choosePlatform = (p: Platform) => change((e) => ({ ...e, platform: p }));
   const setFilter = (filter: DnsFilter | null) =>
     (exit.filter ?? null) !== filter && change(({ filter: _old, ...e }) => ({
@@ -659,11 +675,17 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
           has been removed. If you think this is a mistake, contact us.
         </Notice>
       )}
-      {config && (exit.config_changed || exit.filter_changed) && (
+      {config && (exit.config_changed || exit.filter_changed || moved) && (
         <Notice tone="warning" title={exit.config_changed ? "New settings available" : "Set it up again"}>
           <p>
             {exit.config_changed
               ? "Your server restarted with new keys. Set it up in WireGuard again to keep connecting."
+              : moved
+              ? route?.via
+                ? `Scan the new QR code or import the new file, and it comes in through ${wayInPlace(route.via)}.`
+                : exit.way_in === DIRECT
+                ? "Scan the new QR code or import the new file, and it connects directly."
+                : "The shared server your setup used isn't available, so it connects directly for now. Scan the new QR code or import the new file to keep connecting."
               : exit.filter
               ? `Scan the new QR code or import the new file, and it switches to ${filterName(exit.filter)}.`
               : "Scan the new QR code or import the new file, and blocking stops."}
@@ -694,6 +716,17 @@ function ExitCard({ exit, n }: { exit: StoredExit; n: number }) {
           pending={!!exit.filter_changed}
           label={`Blocking on your ${countryName(exit.country)} dedicated IP`}
           onChange={setFilter}
+        />
+      )}
+
+      {config && route && (
+        <WayInChoice
+          relay={exit.relay}
+          choice={exit.way_in}
+          via={route.via}
+          pending={moved && !exit.config_changed}
+          label={`Way in to your ${countryName(exit.country)} dedicated IP`}
+          onChange={chooseWayIn}
         />
       )}
 

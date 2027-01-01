@@ -145,7 +145,7 @@ describe("backups", () => {
     expect(w.exits[0].platform).toBe("android");
     expect(w.exits[1]).not.toHaveProperty("platform");
     expect(readBackup(backupJson(w))).toEqual(w);
-    const view: ExitView = { status: "provisioning", country_code: "GB", transport: "wireguard", valid_until: "2026-12-06", wireguard: null };
+    const view: ExitView = { status: "provisioning", country_code: "GB", transport: "wireguard", valid_until: "2026-12-06", wireguard: null, relay: null };
     expect(applyStatus(w.exits[0], view, 10).platform).toBe("android");
   });
 
@@ -172,12 +172,43 @@ describe("backups", () => {
 
 describe("status updates", () => {
   const settings = { endpoint: "203.0.113.10:51820", server_public_key: SERVER, preshared_key: PSK, address: "10.9.0.2/32", dns: "10.9.0.1" };
-  const view = (status: ExitView["status"], wg = settings): ExitView => ({
+  const relay = { port: 53017, entries: [{ id: "fra-1", country_code: "DE", city: "Frankfurt", host: "203.0.113.10" }] };
+  const view = (status: ExitView["status"], wg = settings, r: ExitView["relay"] = null): ExitView => ({
     status,
     country_code: "GB",
     transport: "wireguard",
     valid_until: "2026-12-06",
     wireguard: status === "ready" ? wg : null,
+    relay: status === "ready" ? r : null,
+  });
+
+  it("keep the ways in a ready answer gives, through a rebuild, and drop them when one has none", () => {
+    const ready = applyStatus(exit, view("ready", settings, relay), 10);
+    expect(ready.relay).toEqual(relay);
+    expect(applyStatus(ready, view("provisioning"), 11).relay).toEqual(relay);
+    expect(applyStatus(ready, view("ready"), 12)).not.toHaveProperty("relay");
+  });
+
+  it("leave a Dedicated IP set up before ways in on its direct setup, until its owner chooses", () => {
+    const old = applyStatus({ ...exit, status: "ready", wireguard: settings, delivered: true }, view("ready", settings, relay), 10);
+    expect(old).toMatchObject({ way_in: "direct", delivered_endpoint: "203.0.113.10:51820" });
+    const fresh = applyStatus(exit, view("ready", settings, relay), 10);
+    expect(fresh).not.toHaveProperty("way_in");
+    expect(fresh).not.toHaveProperty("delivered_endpoint");
+  });
+
+  it("keep the way in through a backup, and drop what this app doesn't know", () => {
+    const w = readWallet({
+      vouchers: [],
+      exits: [
+        { ...exit, relay, way_in: "fra-1", delivered_endpoint: "203.0.113.10:53017" },
+        { ...exit, id: "e2", claim: "D".repeat(43), relay: { port: 80, entries: [] }, way_in: "Not a server!", delivered_endpoint: "x" },
+      ],
+      devices: [],
+    });
+    expect(w.exits[0]).toMatchObject({ relay, way_in: "fra-1", delivered_endpoint: "203.0.113.10:53017" });
+    for (const k of ["relay", "way_in", "delivered_endpoint"]) expect(w.exits[1]).not.toHaveProperty(k);
+    expect(readBackup(backupJson(w))).toEqual(w);
   });
 
   it("store the ready settings, keep them through a rebuild, and flag new keys", () => {

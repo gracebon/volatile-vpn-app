@@ -11,6 +11,7 @@ import { type Keyset, parseKeyset } from "./keyset";
 import type { RedeemRequest, RenewRequest, Transport } from "./voucher";
 import { type OpenVpnServer, type OpenVpnSettings, parseOpenVpnServer, parseOpenVpnSession } from "./openvpn";
 import { solvePuzzle } from "./accountKey";
+import { parseRelay, type Relay } from "./wayIn";
 import { parseServerSettings, parseWireGuardSettings, type ServerSettings, type WireGuardSettings } from "./wireguard";
 
 export interface Endpoints {
@@ -44,6 +45,8 @@ export interface ExitView {
   transport: Transport;
   valid_until: string;
   wireguard: WireGuardSettings | null;
+  /** The shared servers its device can come in through, once ready; null when none can. */
+  relay: Relay | null;
 }
 
 export interface IssueResponse {
@@ -256,7 +259,8 @@ export function parseExitView(raw: unknown): ExitView {
     wireguard = parseWireGuardSettings(r.wireguard);
     if (!wireguard) malformed("tunnel settings");
   }
-  return { status, country_code: r.country_code, transport, valid_until: r.valid_until, wireguard };
+  const relay = status === "ready" ? parseRelay(r.relay) : null;
+  return { status, country_code: r.country_code, transport, valid_until: r.valid_until, wireguard, relay };
 }
 
 const isoTime = (v: unknown): string | null =>
